@@ -460,8 +460,8 @@ dx.fillStyle='#565b66';dx.fillRect(0,0,TEX,TEX); /* swept = darker compacted reg
 for(let i=0;i<42000;i++){const g=62+Math.random()*52|0;dx.fillStyle=`rgb(${g},${g+3},${g+10})`;dx.fillRect(Math.random()*TEX,Math.random()*TEX,2.4,2.4)}
 for(let i=0;i<70;i++){const x=Math.random()*TEX,y=Math.random()*TEX,r=8+Math.random()*30;const gr=dx.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(70,72,80,.55)');gr.addColorStop(.8,'rgba(105,108,115,.25)');gr.addColorStop(1,'rgba(105,108,115,0)');dx.fillStyle=gr;dx.beginPath();dx.arc(x,y,r,0,7);dx.fill()}
 for(let i=0;i<2600;i++){const x=Math.random()*TEX,y=Math.random()*TEX,r=1.5+Math.random()*4;
- dx.fillStyle='rgba(140,144,160,.5)';dx.beginPath();dx.ellipse(x,y,r,r*.62,Math.random()*3,0,7);dx.fill();
- dx.fillStyle='rgba(240,242,248,.55)';dx.beginPath();dx.ellipse(x-r*.25,y-r*.3,r*.55,r*.34,0,0,7);dx.fill()}
+ dx.fillStyle='rgba(96,102,116,.5)';dx.beginPath();dx.ellipse(x,y,r,r*.62,Math.random()*3,0,7);dx.fill();
+ dx.fillStyle='rgba(150,156,168,.35)';dx.beginPath();dx.ellipse(x-r*.25,y-r*.3,r*.55,r*.34,0,0,7);dx.fill()}
 dx.strokeStyle='rgba(214,168,74,.4)';dx.lineWidth=3;
 [-.28,0,.28].forEach(f=>{dx.beginPath();dx.moveTo(TEX*(.5+f),0);dx.lineTo(TEX*(.5+f),TEX);dx.stroke()});
 /* dust layer on top: darker, erased by sweeping */
@@ -514,7 +514,7 @@ if(S.dustGrid)repaintDust();
 function eraseVisual(x,z,radius){const [px,py]=toPx(x,z),r=radius/WORLD*TEX;
  ux.globalCompositeOperation='destination-out';
  const g=ux.createRadialGradient(px,py,0,px,py,r);
- g.addColorStop(0,'rgba(0,0,0,.9)');g.addColorStop(.75,'rgba(0,0,0,.55)');g.addColorStop(1,'rgba(0,0,0,0)');
+ g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(.8,'rgba(0,0,0,.92)');g.addColorStop(1,'rgba(0,0,0,0)');
  ux.fillStyle=g;ux.beginPath();ux.arc(px,py,r,0,7);ux.fill();
  ux.globalCompositeOperation='source-over';dustDirty=true}
 /* Unified sweeping. shape: 'circle'|'rect'|'cone'. addFn(units,valueFactor)->accepted units.
