@@ -165,6 +165,16 @@ body.touch #touchUI{display:block}
 #btnJet{right:36px;bottom:312px;width:64px;height:64px;font-size:11px}
 #btnNV{left:28px;bottom:248px;width:56px;height:56px;font-size:11px}
 #btnGrav{left:96px;bottom:248px;width:56px;height:56px;font-size:10px}
+#btnBuild{left:28px;bottom:316px;width:64px;height:64px;font-size:11px}
+#btnPlace{right:140px;bottom:272px;width:72px;height:72px;font-size:12px;display:none}
+body.building #btnPlace{display:block}
+#powerHud{top:118px;left:16px;font-size:13px;font-variant-numeric:tabular-nums}
+#powerHud b{color:var(--earth)} #powerHud .warn{color:var(--danger);font-weight:700}
+#buildBar{left:50%;transform:translateX(-50%);bottom:118px;max-width:94vw;text-align:center;font-size:14px;display:none}
+body.building #buildBar{display:block}
+#buildBar button{padding:10px 18px;min-height:44px;margin:4px;font-size:14px}
+#buildMenu .sheet{width:min(980px,100%)}
+.build-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px}
 #nvg{position:fixed;inset:0;z-index:4;pointer-events:none;display:none;background:radial-gradient(circle at 50% 50%,rgba(80,255,140,.10),rgba(0,60,20,.38) 78%,rgba(0,20,8,.72));mix-blend-mode:screen}
 .level-pips{display:flex;gap:4px;margin-top:6px}
 .level-pips i{width:16px;height:6px;border-radius:3px;background:rgba(255,255,255,.16)}
@@ -206,6 +216,8 @@ body.touch #touchUI{display:block}
   <div class="card"><div id="title">Man on the Moon</div><div id="credits">0 <small>credits</small></div></div>
   <div class="card" id="stats">Moon cleaned <b id="cleaned">0.0%</b><br>Shipments launched <b id="ships">0</b><br>Tool <b id="toolstat">Toothbrush</b></div>
 </div>
+<div class="hud card" id="powerHud" hidden>⚡ Power <b id="powerGen">0</b> / <span id="powerUse">0</span> kW · 🔋 <span id="powerBat">0</span> kWh<span id="powerWarn" class="warn"></span></div>
+<div class="hud card" id="buildBar"><span id="buildInfo">Building</span><br><button id="buildRotate" class="ghost">Rotate (R)</button><button id="buildPlace">Place</button><button id="buildCancel" class="ghost">Cancel (Q)</button></div>
 <div class="hud" id="cross"></div>
 <div class="hud card" id="toast"></div>
 <div class="hud card" id="quest"></div>
@@ -227,7 +239,7 @@ body.touch #touchUI{display:block}
         <div class="menu-stat"><b id="menuCleaned">0.0%</b><span>Moon cleaned</span></div>
         <div class="menu-stat"><b id="menuTool">Toothbrush</b><span>current tool</span></div>
       </div>
-      <div class="keys rise rise-4"><span><b>WASD</b> move</span><span><b>Mouse</b> look</span><span><b>Hold click</b> sweep</span><span><b>Shift</b> sprint</span><span><b>B</b> upgrades</span><span><b>E</b> drive truck</span><span><b>V</b> jump</span><span><b>F</b> jetpack</span><span><b>G</b> gravity</span><span><b>N</b> night vision</span></div>
+      <div class="keys rise rise-4"><span><b>WASD</b> move</span><span><b>Mouse</b> look</span><span><b>Hold click</b> sweep</span><span><b>Shift</b> sprint</span><span><b>B</b> upgrades</span><span><b>E</b> drive truck</span><span><b>V</b> jump</span><span><b>F</b> jetpack</span><span><b>G</b> gravity</span><span><b>N</b> night vision</span><span><b>Q</b> build menu</span><span><b>Shift</b> vehicle turbo</span><span><b>C</b> cruise</span></div>
     </div>
     <div class="menu-actions">
       <div class="action-panel rise rise-2">
@@ -248,7 +260,7 @@ body.touch #touchUI{display:block}
 </div>
 
 <div id="touchUI"><div id="stick"><div id="stickKnob"></div></div>
-<button class="tbtn" id="btnSweep">SWEEP</button><button class="tbtn" id="btnShop">SHOP</button><button class="tbtn" id="btnDrive">DRIVE</button><button class="tbtn" id="btnJump">JUMP</button><button class="tbtn" id="btnJet">JET</button><button class="tbtn" id="btnNV">NVG</button><button class="tbtn" id="btnGrav">GRAV</button></div><div id="nvg"></div>
+<button class="tbtn" id="btnSweep">SWEEP</button><button class="tbtn" id="btnShop">SHOP</button><button class="tbtn" id="btnDrive">DRIVE</button><button class="tbtn" id="btnJump">JUMP</button><button class="tbtn" id="btnJet">JET</button><button class="tbtn" id="btnNV">NVG</button><button class="tbtn" id="btnGrav">GRAV</button><button class="tbtn" id="btnBuild">BUILD</button><button class="tbtn" id="btnPlace">PLACE</button></div><div id="nvg"></div>
 <canvas id="minimap" width="156" height="156" aria-label="Minimap of remaining dust, depots and helpers"></canvas>
 <div class="hud card" id="coopBar"><span>Room <span id="roomCode"></span></span><span id="coopPlayers"></span><button id="copyRoomBtn">Copy invite</button><button id="leaveCoopBtn" class="ghost">Leave</button></div>
 <div class="overlay" id="pause" hidden><div class="sheet">
@@ -272,13 +284,19 @@ body.touch #touchUI{display:block}
 <button id="keepPlayingBtn" class="ghost">Keep playing</button></p>
 </div></div>
 <div id="fadeHome" aria-hidden="true"></div>
+<div class="overlay" id="buildMenu" hidden><div class="sheet">
+<div class="shop-head"><div><h2>Build Menu</h2></div><div class="shop-balance"><b id="buildCredits">0</b><span>credits available</span></div></div>
+<p class="sub">Machines, power and automation. Pick an item, aim with the ghost preview, R rotates, click / PLACE builds, Q cancels. Solar makes power, batteries buffer it, machines pause when underpowered.</p>
+<div id="buildItems" class="build-grid"></div>
+<button id="closeBuild" class="ghost" style="width:100%;margin-top:16px">Back to work (Q)</button>
+</div></div>
 <div class="overlay" id="shop" hidden>
   <div class="sheet">
     <div class="shop-head">
       <div><h2>Upgrade shop</h2></div>
       <div class="shop-balance"><b id="shopCredits">0</b><span>credits available</span></div>
     </div>
-    <p class="sub">The Department reimburses nothing. Supply Wall + Upgrade Matrix. Spend the dust money wisely, B or Escape to close.</p>
+    <p class="sub">The Department reimburses nothing. Supply Wall + Upgrade Matrix + Garage. Build Menu on Q (needs Building Tool). B or Escape to close.</p>
     <div class="shop-toolbar">
       <div class="shop-tabs" id="shopTabs" role="tablist" aria-label="Upgrade categories"></div>
       <input id="shopSearch" type="search" placeholder="Search upgrades" aria-label="Search upgrades">
@@ -330,7 +348,7 @@ const TOOLS=[ /* Phase 1 Supply Wall: exact names/prices; 1 kg = 60 dust units *
  {name:'Wide Broom',icon:'🧹',radius:4.6,rate:45,cost:75,kg:6,shape:'rect',sound:'scrub',containerCosts:[60,120,240]},
  {name:'Extra Wide Broom',icon:'🧹',radius:5.8,rate:65,cost:150,kg:12,shape:'rect',sound:'machine',containerCosts:[120,240,480]},
 ];
-const S={credits:0,storage:0,capacity:CONFIG.storage.start,tool:0,speed:7,ships:0,started:false,drones:0,robots:0,truck:0,milestone:0,bankedMult:1,zonesUnlocked:1,depotAuto:0,depotFast:0,extraDepots:0,conveyor:0,truckUp:0,ngPlus:0,hspeedLv:0,hstoreLv:0,goldLv:0,comboLv:0,reachLv:0,sellLv:0,magnetLv:0,beltLv:0,endingResolved:false,rocketGone:false,objectivesClaimed:[],stats:{playTime:0,dustSold:0,helperShips:0,goldFound:0},settings:{sensitivity:1,invertY:false,volume:.8,muted:false,quality:'high'},truckPos:null,playerPos:null,dustGrid:null,ended:false,phase1:false,toolsOwned:[true,false,false,false,false,false],containers:[0,0,0,0,0,0],buildingTool:0,suit:{belt:0,lamp:0,grav:0,jet:0,nvg:0},gravOn:false,nvgOn:false,matrix:{compactor:0,autopacker:0,wide:0,deep:0,long:0,surge:0,servo:0,leap:0,exo:0,rapid:0,tether:0,throwA:0,express:0,market:0,supplier:0,region:0,exchange:0}};
+const S={credits:0,storage:0,capacity:CONFIG.storage.start,tool:0,speed:7,ships:0,started:false,drones:0,robots:0,truck:0,milestone:0,bankedMult:1,zonesUnlocked:1,depotAuto:0,depotFast:0,extraDepots:0,conveyor:0,truckUp:0,ngPlus:0,hspeedLv:0,hstoreLv:0,goldLv:0,comboLv:0,reachLv:0,sellLv:0,magnetLv:0,beltLv:0,endingResolved:false,rocketGone:false,objectivesClaimed:[],stats:{playTime:0,dustSold:0,helperShips:0,goldFound:0},settings:{sensitivity:1,invertY:false,volume:.8,muted:false,quality:'high'},truckPos:null,playerPos:null,dustGrid:null,ended:false,phase1:false,toolsOwned:[true,false,false,false,false,false],containers:[0,0,0,0,0,0],buildingTool:0,suit:{belt:0,lamp:0,grav:0,jet:0,nvg:0},gravOn:false,nvgOn:false,matrix:{compactor:0,autopacker:0,wide:0,deep:0,long:0,surge:0,servo:0,leap:0,exo:0,rapid:0,tether:0,throwA:0,express:0,market:0,supplier:0,region:0,exchange:0},phase2:false,garage:0,vehiclesOwned:[false,false,false,false,false],vehUp:null,vehState:null,activeVehicle:-1,buildings:[],batteryKwh:0,resources:{sand:0,stone:0}};
 try{Object.assign(S,JSON.parse(localStorage.getItem('motm-save')||'{}'))}catch(e){}
 S.settings=Object.assign({sensitivity:1,invertY:false,volume:.8,muted:false,quality:'high'},S.settings||{});
 S.stats=Object.assign({playTime:0,dustSold:0,helperShips:0,goldFound:0},S.stats||{});
@@ -342,6 +360,17 @@ S.toolsOwned=Array.isArray(S.toolsOwned)?S.toolsOwned:[true,false,false,false,fa
 S.containers=Array.isArray(S.containers)?S.containers:[0,0,0,0,0,0];
 S.suit=Object.assign({belt:0,lamp:0,grav:0,jet:0,nvg:0},S.suit||{});
 S.matrix=Object.assign({compactor:0,autopacker:0,wide:0,deep:0,long:0,surge:0,servo:0,leap:0,exo:0,rapid:0,tether:0,throwA:0,express:0,market:0,supplier:0,region:0,exchange:0},S.matrix||{});
+/* ---- Phase 2 state normalize (save compat: defaults only, nothing wiped) ---- */
+S.vehiclesOwned=Array.isArray(S.vehiclesOwned)?S.vehiclesOwned:[false,false,false,false,false];
+while(S.vehiclesOwned.length<5)S.vehiclesOwned.push(false);
+if(!Array.isArray(S.vehUp)||S.vehUp.length!==5)S.vehUp=Array.from({length:5},()=>({motors:0,hopper:0,turbo:0,cruise:0,suction:0,quick:0,flood:0}));
+S.vehUp=S.vehUp.map(u=>Object.assign({motors:0,hopper:0,turbo:0,cruise:0,suction:0,quick:0,flood:0},u||{}));
+if(!Array.isArray(S.vehState)||S.vehState.length!==5)S.vehState=Array.from({length:5},()=>null);
+if(!Array.isArray(S.buildings))S.buildings=[];
+S.resources=Object.assign({sand:0,stone:0},S.resources||{});
+S.batteryKwh=S.batteryKwh||0;S.garage=S.garage||0;
+if(S.activeVehicle===undefined)S.activeVehicle=-1;
+S.phase2=true;
 if(!S.phase1){
  const oldTool=S.tool||0,map=[0,2,3,4,5,5,5],mapped=map[Math.min(oldTool,6)]||0;
  for(let i=0;i<=mapped;i++)S.toolsOwned[i]=true;
@@ -989,17 +1018,17 @@ sweepRing.rotation.x=Math.PI/2;sweepRing.position.y=.06;sweepRing.visible=false;
 /* ---------- controls ---------- */
 let yaw=0,pitch=-.12,keys={},sweeping=false,locked=false;
 addEventListener('keydown',e=>{keys[e.code]=true;
- if(e.code==='KeyB'&&$('pause').hidden)toggleShop();
+ if(e.code==='KeyB'&&$('pause').hidden&&$('buildMenu').hidden&&!buildMode)toggleShop();
  if(!$('shop').hidden&&/^Digit[0-9]$/.test(e.code)){
   const idx=(+e.code.slice(5)+9)%10,u=UPGRADES[idx];
   if(u)attemptBuy(u)}
- if(e.code==='Escape'&&S.started){if(!$('shop').hidden)toggleShop();else togglePause()}
+ if(e.code==='Escape'&&S.started&&!buildMode){if(!$('buildMenu').hidden)toggleBuildMenu(false);else if(!$('shop').hidden)toggleShop();else togglePause()}
  if(e.code==='Space')sweeping=true;
  if(e.code==='KeyV')tryJump();
  if(e.code==='KeyG'&&S.started){if(S.suit.grav){S.gravOn=!S.gravOn;toast(S.gravOn?'🥾 Gravity Boots: Earth-like gravity ON':'🥾 Gravity Boots: lunar gravity');save()}else toast('🥾 Buy Gravity Boots in the shop (B) first')}
  if(e.code==='KeyN'&&S.started){if(S.suit.nvg){S.nvgOn=!S.nvgOn;applySuitFx();toast(S.nvgOn?'🌙 Night vision ON':'🌙 Night vision OFF');save()}else toast('🌙 Buy Night Vision Goggles in the shop (B) first')}});
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space')sweeping=false});
-addEventListener('mousedown',e=>{if(e.button===0&&S.started&&$('shop').hidden&&$('pause').hidden)sweeping=true});
+addEventListener('mousedown',e=>{if(e.button===0&&S.started&&!buildMode&&performance.now()-(window.__justPlaced||0)>250&&$('shop').hidden&&$('buildMenu').hidden&&$('pause').hidden)sweeping=true});
 addEventListener('mouseup',e=>{if(e.button===0)sweeping=false});
 addEventListener('blur',()=>{keys={};sweeping=false});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){keys={};sweeping=false}});
@@ -1051,7 +1080,13 @@ function hud(){const t=TOOLS[S.tool];
  $('toolname').innerHTML=`<span>${t.name}</span>, storage ${(S.storage/KG_UNITS).toFixed(2)} / ${capKg().toFixed(2)} kg`;
  $('fill').style.transform='scaleX('+Math.min(1,S.storage/S.capacity)+')';
  if($('menuCredits')){$('menuCredits').textContent=Math.floor(S.credits);$('menuCleaned').textContent=(cleanedFrac()*100).toFixed(1)+'%';$('menuTool').textContent=t.name}
- $('hint').textContent=S.storage>=S.capacity?(S.matrix.autopacker?'Auto-Packer packing capsules…':'Storage full. Walk to the glowing depot to sell.'):'Hold mouse to sweep, walk to the glowing depot to sell, press B for upgrades';
+ if(driving&&drivingVeh>=0){const v=VEHICLES[drivingVeh],st=S.vehState[drivingVeh]||{hopper:0};
+  $('toolname').innerHTML=v.transport?`<span>${v.name}</span>, crew transport · helpers nearby +30% speed`
+   :`<span>${v.name}</span>, hopper ${(st.hopper/KG_UNITS).toFixed(1)} / ${vehHopperKg(drivingVeh)} kg`;
+  $('fill').style.transform='scaleX('+(v.transport?0:Math.min(1,st.hopper/vehHopperUnits(drivingVeh)))+')'}
+ $('hint').textContent=buildMode?'Placing '+buildItem(buildMode).name+' — click to build, R rotate, Q cancel':
+  driving&&drivingVeh>=0?'Drive over dust to sweep · unload at the depot · Shift turbo · C cruise · E hop out':
+  S.storage>=S.capacity?(S.matrix.autopacker?'Auto-Packer packing capsules…':'Storage full. Walk to the glowing depot to sell.'):'Hold mouse to sweep, walk to the glowing depot to sell, press B for upgrades';
 }
 
 /* ---------- shop ---------- */
@@ -1074,10 +1109,10 @@ function phase1Upgrades(){
   cost:()=>S.toolsOwned[i]?0:discounted(t.cost),discountable:true,
   buy:()=>{S.toolsOwned[i]=true;S.tool=i;syncCapacity();buildTool();toast(`Equipped ${t.name}`)}})});
  E.push({id:'buildingtool',name:()=>'🛠️ Building Tool'+(S.buildingTool?' (owned)':''),
-  desc:()=>'Unlocks the Build Menu · structures, belts, power, machines, Garage · Build menu arrives in Phase 2',
+  desc:()=>'Unlocks the Build Menu (Q) · structures, belts, power, machines, Garage',
   level:()=>S.buildingTool?1:0,max:1,locked:null,
   baseCost:()=>S.buildingTool?null:50,cost:()=>S.buildingTool?null:50,
-  buy:()=>{S.buildingTool=1;toast('🛠️ Building Tool owned — Build Menu coming in Phase 2')}});
+  buy:()=>{S.buildingTool=1;toast('🛠️ Building Tool owned — press Q for the Build Menu')}});
  /* Suit Gear */
  lvl('belt','🎒','Tool Belt',[15,60,180,450,1200],()=>Su().belt,v=>Su().belt=v,
   l=>`Container capacity +${l*10}% → +${Math.min(5,l+1)*10}% · extra pouches for dust capsules`);
@@ -1146,7 +1181,81 @@ function phase1Upgrades(){
  return E;
 }
 
-const UPGRADES=[...phase1Upgrades(),
+
+/* ---------- Phase 2: Garage vehicles + vehicle upgrades (exact list prices) ---------- */
+const VEHICLES=[
+ {name:'Push Sweeper',icon:'🛒',cost:300,kg:100,mult:.5,radius:3.4,rate:18,speed:8.5,color:0x14b8c4,scale:.72,
+  up:{motors:[130,300,750],hopper:[100,250,600],turbo:[200,600],cruise:[250],suction:[200,450,1000],quick:[80,200],flood:[50,150]}},
+ {name:'Ride-On Sweeper',icon:'🚜',cost:1000,kg:500,mult:1,radius:4.6,rate:38,speed:11,color:0xffb02e,scale:.92,
+  up:{motors:[250,600,1500],hopper:[200,500,1200],turbo:[400,1200],cruise:[500],suction:[400,900,2000],quick:[150,400],flood:[100,300]}},
+ {name:'Crew Transport',icon:'🚌',cost:2000,kg:0,mult:2,radius:0,rate:0,speed:14,color:0x7c5cff,scale:1.12,transport:true,
+  up:{motors:[500,1200,3000],turbo:[800,2400],cruise:[1000],flood:[200,600]}},
+ {name:'Lunar Sweeper',icon:'🌕',cost:2500,kg:1200,mult:2.5,radius:6.2,rate:70,speed:12.5,color:0xe84393,scale:1.18,
+  up:{motors:[630,1500,3750],hopper:[500,1250,3000],turbo:[1000,3000],cruise:[1250],suction:[1000,2250,5000],quick:[380,1000],flood:[250,750]}},
+ {name:'Mega Vacuum Rover',icon:'🛸',cost:6000,kg:3000,mult:3,radius:8.2,rate:130,speed:13.5,color:0x57c7ff,scale:1.42,
+  up:{motors:[750,1800,4500],hopper:[600,1500,3600],turbo:[1200,3600],cruise:[1500],suction:[1200,2700,6000],quick:[450,1200],flood:[300,900]}},
+];
+const VEH_UP_DEFS=[
+ {key:'motors',icon:'🏎️',name:'Tuned Motors',desc:l=>`Speed & pull +${l*10}% → +${Math.min(3,l+1)*10}%`},
+ {key:'hopper',icon:'🧺',name:'Big Hopper',desc:(l,v)=>`Hopper ${Math.round(v.kg*[1,1.3,1.6,1.9][l])} kg → ${Math.round(v.kg*[1,1.3,1.6,1.9][Math.min(3,l+1)])} kg (up to +90%)`},
+ {key:'turbo',icon:'🔥',name:'Turbo Kit',desc:l=>`Hold Shift: boost to ${[100,150,165][l]}% → ${[100,150,165][Math.min(2,l+1)]}% cruising speed`},
+ {key:'cruise',icon:'🧭',name:'Cruise Control',desc:()=>'Press C while driving: holds set speed hands-free'},
+ {key:'suction',icon:'🌪️',name:'Suction Control',desc:l=>`Sweep width +${l*25}% → +${Math.min(3,l+1)*25}%`},
+ {key:'quick',icon:'⚡',name:'Quick Release',desc:l=>`Unloading speed +${l*50}% → +${Math.min(2,l+1)*50}% at the depot`},
+ {key:'flood',icon:'💡',name:'Floodlights',desc:l=>`Brightness +${l*50}% → +${Math.min(2,l+1)*50}% · reach +${l*40}% → +${Math.min(2,l+1)*40}%`},
+];
+const vehHopperKg=i=>VEHICLES[i].kg*[1,1.3,1.6,1.9][S.vehUp[i].hopper||0];
+const vehRadius=i=>VEHICLES[i].radius*(1+(S.vehUp[i].suction||0)*.25);
+const vehRate=i=>VEHICLES[i].rate*(1+(S.vehUp[i].suction||0)*.18);
+const vehSpeed=i=>VEHICLES[i].speed*(1+(S.vehUp[i].motors||0)*.10);
+function phase2Upgrades(){
+ const E=[];
+ VEHICLES.forEach((v,i)=>E.push({id:'veh'+i,
+  name:()=>`${v.icon} ${v.name}`+(S.activeVehicle===i?' (active)':S.vehiclesOwned[i]?' (owned)':''),
+  desc:()=>v.transport?`Crew transport only · no hopper · helpers near it move +30% faster · upgrade costs x${v.mult}`
+    :`Hopper ${v.kg} kg · sweep radius ${v.radius}m · rate ${v.rate} dust/s · upgrade costs x${v.mult} · E to drive`,
+  level:()=>S.vehiclesOwned[i]?1:0,max:1,
+  locked:()=>!S.buildingTool?'Requires the Building Tool (Supply Wall)':!S.garage?'Requires a Garage — build one from the Build Menu (Q), 200 credits':null,
+  baseCost:()=>S.vehiclesOwned[i]?0:v.cost,cost:()=>S.vehiclesOwned[i]?0:v.cost,
+  buy:()=>{const first=!S.vehiclesOwned.some(Boolean);S.vehiclesOwned[i]=true;S.activeVehicle=i;
+   if(first&&S.truckUp>0&&v.up.suction){S.vehUp[i].suction=Math.min(3,S.truckUp);
+    toast(`🔧 Old truck brush Lv.${S.truckUp} converted to ${v.name} Suction Control Lv.${S.vehUp[i].suction}`)}
+   if(window.__spawnVehicles)window.__spawnVehicles();
+   toast(`${v.icon} ${v.name} ready at the base — walk up and press E`)}}));
+ VEHICLES.forEach((v,i)=>{for(const d of VEH_UP_DEFS){const prices=v.up[d.key];if(!prices)continue;
+  E.push({id:`veh${i}_${d.key}`,
+   name:()=>`${d.icon} ${v.name}: ${d.name}`+((S.vehUp[i][d.key]||0)>0?` (Lv. ${S.vehUp[i][d.key]})`:''),
+   desc:()=>d.desc(S.vehUp[i][d.key]||0,v),
+   level:()=>S.vehUp[i][d.key]||0,max:prices.length,
+   locked:()=>!S.garage?'Requires a Garage (Build Menu, Q)':!S.vehiclesOwned[i]?`Requires owning the ${v.name}`:null,
+   baseCost:()=>(S.vehUp[i][d.key]||0)>=prices.length?null:prices[S.vehUp[i][d.key]||0],
+   cost:()=>(S.vehUp[i][d.key]||0)>=prices.length?null:prices[S.vehUp[i][d.key]||0],
+   buy:()=>{S.vehUp[i][d.key]=(S.vehUp[i][d.key]||0)+1;
+    if(window.__applyVehFx)window.__applyVehFx(i);
+    toast(`${v.name} ${d.name} Lv. ${S.vehUp[i][d.key]}`)}})}});
+ return E;
+}
+/* Build Menu catalogue (exact list prices; belt priced per metre, placed in 4 m segments) */
+const BUILD_ITEMS=[
+ {type:'belt',icon:'🎞️',name:'Conveyor Belt',cost:2,per:'0.50/m · 4 m segment',power:.1,desc:'Carries dust along its facing direction to belts, machines or the depot. Walk near it to load your storage.'},
+ {type:'splitter',icon:'🔀',name:'Splitter',cost:5,power:0,desc:'Splits belt flow: adjacent belts run 60% faster and share buffers.'},
+ {type:'merger',icon:'🔁',name:'Merger',cost:5,power:0,desc:'Merges belt flow: adjacent belts hold 3x buffer and never jam.'},
+ {type:'solarpost',icon:'☀️',name:'Solar Post (S)',cost:75,gen:3,desc:'Generates 3 kW.'},
+ {type:'packager',icon:'📦',name:'Packager',cost:100,power:2,desc:'Packs belt/player dust into capsules worth +25%, sends them on by belt or sells nearby.'},
+ {type:'solartwin',icon:'☀️',name:'Solar Twin (M)',cost:150,gen:7.5,desc:'Generates 7.5 kW.'},
+ {type:'battery',icon:'🔋',name:'Battery Bank',cost:160,storage:10,desc:'Stores 10 kWh. Buffers machines when generation falls short.'},
+ {type:'garage',icon:'🏠',name:'Garage',cost:200,power:1,unique:true,desc:'Unlocks the Garage: buy and upgrade vehicles in the shop (B).'},
+ {type:'robot1',icon:'🤖',name:'Robot Vacuum / Dock Mk I',cost:250,power:3,desc:'Cleans 19 hexes around its dock, sells when full.'},
+ {type:'solartracker',icon:'🛰️',name:'Solar Tracker (L)',cost:300,gen:16,desc:'Generates 16 kW, tracks the sun.'},
+ {type:'pressure',icon:'🏭',name:'Pressure Chamber',cost:500,power:10,desc:'10 kW. Turns dust into Moon Sand (worth 2x). Feed it by belt or stand near it.'},
+ {type:'robot2',icon:'🤖',name:'Robot Vacuum / Dock Mk II',cost:500,power:6,desc:'Cleans 37 hexes around its dock, faster, sells when full.'},
+ {type:'stonepress',icon:'💎',name:'Stone Press',cost:1000,power:18,desc:'18 kW. Dust + Moon Sand -> Moonstone (worth 5x).'},
+ {type:'catcher',icon:'🧲',name:'Capsule Catcher',cost:1500,power:2,desc:'100 kg. Catches Auto-Packer and J.O.O.N.A.S. capsules for +15% value, sells when full.'},
+ {type:'joonas',icon:'👑',name:'J.O.O.N.A.S.',cost:20000,power:0,unique:true,desc:'Autonomous full-moon cleaner. Roams everywhere, huge hopper, sells at the depot.'},
+];
+const buildItem=type=>BUILD_ITEMS.find(b=>b.type===type);
+
+const UPGRADES=[...phase1Upgrades(),...phase2Upgrades(),
  {id:'drone',name:()=>'🛸 Sweeping drone ('+S.drones+'/5)',desc:()=>`Radius ${CONFIG.helper.drone.radius}m · ${CONFIG.helper.drone.rate} dust/s · own ${CONFIG.helper.drone.capacity} storage, sells itself`,
   cost:()=>S.drones>=CONFIG.helper.drone.max?null:CONFIG.helper.drone.cost+S.drones*CONFIG.helper.drone.costStep,buy:()=>{S.drones++;spawnHelpers();toast('Drone deployed')}},
  {id:'robot',name:()=>'🧑‍🚀 Astronaut crew ('+S.robots+'/4)',desc:()=>`Radius ${CONFIG.helper.robot.radius}m · ${CONFIG.helper.robot.rate} dust/s · own ${CONFIG.helper.robot.capacity} storage, sells itself`,
@@ -1205,6 +1314,8 @@ const SHOP_CATS=[['Supply Wall · Tools',['tool1','tool2','tool3','tool4','tool5
  ['Matrix · Suit',['servo','leap','exoframe']],
  ['Matrix · Logistics',['rapid','tether','throwassist','expressdock','magnet']],
  ['Matrix · Economy',['market','supplier','regionbounty','exchange']],
+ ['Garage · Vehicles',['veh0','veh1','veh2','veh3','veh4']],
+ ...VEHICLES.map((v,i)=>['Garage · '+v.name,VEH_UP_DEFS.filter(d=>v.up[d.key]).map(d=>`veh${i}_${d.key}`)]),
  ['Helpers',['drone','robot','truck','hspeed','hstore']],
  ['Depot',['auto','fast','depot2','conveyor','belt','truckup']],
  ['Zones and gold',['zone','goldup']]];
@@ -1365,7 +1476,8 @@ spawnHelpers();
 function updateHelpers(dt,time){
  for(const g of helpers){const u=g.userData;u.timer-=dt;
   u.capacity=(u.baseCap||CONFIG.helper[u.kind].capacity)*(1+S.hstoreLv*CONFIG.upgrades.hstore.per);
-  const spd=(u.baseSpeed||u.speed)*(1+S.hspeedLv*CONFIG.upgrades.hspeed.per);
+  let spd=(u.baseSpeed||u.speed)*(1+S.hspeedLv*CONFIG.upgrades.hspeed.per);
+  if(S.vehiclesOwned[2]&&vehMeshes[2]&&Math.hypot(g.position.x-vehMeshes[2].position.x,g.position.z-vehMeshes[2].position.z)<26)spd*=1.3; /* Crew Transport aura */
   const dx=u.tx-g.position.x,dz=u.tz-g.position.z,dist=Math.hypot(dx,dz);
   if(!u.returning&&(dist<1.6||u.timer<=0)){
    const target=findDustyTarget(g.position.x,g.position.z);
@@ -1422,50 +1534,156 @@ function sweepHelper(x,z,radius,rate,dt,heading,addFn){
 }
 
 
-/* ---------- manual (drivable) sweep truck ---------- */
+/* ---------- manual (drivable) sweep truck + Phase 2 garage vehicles ---------- */
 const manualTruck=makeTruck();manualTruck.position.set(11,0,11);manualTruck.rotation.y=-.6;scene.add(manualTruck);
 if(S.truckPos){manualTruck.position.set(S.truckPos.x,0,S.truckPos.z);manualTruck.rotation.y=S.truckPos.ry||0}
 if(S.playerPos){camera.position.set(S.playerPos.x,1.7,S.playerPos.z);yaw=S.playerPos.yaw||0}
 const manualSign=textSprite('YOUR TRUCK · press E','#57c7ff',44);
 manualSign.scale.set(6.4,1,1);manualSign.position.set(0,4.6,0);manualTruck.add(manualSign);
-let driving=false,truckSpeed=0;
+let driving=false,truckSpeed=0,drivingVeh=-1,cruiseOn=false,cruiseSpeed=0; /* drivingVeh -1 = legacy free truck */
+const vehMeshes=[null,null,null,null,null];
+function makeVehicleMesh(i){
+ const v=VEHICLES[i],g=new THREE.Group(),sc=v.scale;
+ const bodyC=mat(v.color,.42),white=mat(0xf4f6f8,.4),dark=mat(0x232a35,.6);
+ const add=(m,x,y,z)=>{m.position.set(x,y,z);m.castShadow=true;g.add(m);return m};
+ if(i===0){ /* Push Sweeper: walk-behind hopper + handle */
+  add(new THREE.Mesh(new THREE.BoxGeometry(1.7,1.05,2.2),bodyC),0,.85,0);
+  add(new THREE.Mesh(new THREE.BoxGeometry(1.5,.5,1.2),white),0,1.55,-.3);
+  const hnd=add(new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1.9),dark),0,1.35,-1.85);hnd.rotation.x=.75;
+  const bar=add(new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1.5),dark),0,1.95,-2.45);bar.rotation.z=Math.PI/2;
+ }else if(i===2){ /* Crew Transport: long bus with seats + canopy */
+  add(new THREE.Mesh(new THREE.BoxGeometry(2.7,1.15,6.4),bodyC),0,1.15,0);
+  add(new THREE.Mesh(new THREE.BoxGeometry(2.5,1.25,1.5),white),0,1.95,2.7);
+  const glass=add(new THREE.Mesh(new THREE.BoxGeometry(2.2,.8,.08),
+   new THREE.MeshPhysicalMaterial({color:0x8fc6e8,roughness:.06,transparent:true,opacity:.62})),0,2.15,3.48);
+  for(let r2=0;r2<3;r2++)for(const sx of[-.65,.65])
+   add(new THREE.Mesh(new THREE.BoxGeometry(1,.85,.85),mat(0xffb02e,.6)),sx,1.95,1.2-r2*1.5);
+  const canopy=add(new THREE.Mesh(new THREE.BoxGeometry(2.9,.14,4.6),white),0,3.05,-.6);
+  [[-1.3,1.5],[1.3,1.5],[-1.3,-2.7],[1.3,-2.7]].forEach(([x,z])=>
+   add(new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,1.5),dark),x,2.3,z));
+ }else{ /* ride-on / lunar / mega: cab + big hopper tank */
+  add(new THREE.Mesh(new THREE.BoxGeometry(2.6,1.3,4.8),white),0,1.25,-.4);
+  add(new THREE.Mesh(new THREE.BoxGeometry(2.35,1.55,1.7),bodyC),0,1.6,2.35);
+  const glass=add(new THREE.Mesh(new THREE.BoxGeometry(2.05,.75,.08),
+   new THREE.MeshPhysicalMaterial({color:0x8fc6e8,roughness:.06,transparent:true,opacity:.62})),0,1.9,3.22);
+  const tank=add(new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.05,3.6,20),bodyC),0,2.5,-.8);
+  tank.rotation.x=Math.PI/2;
+  const band=add(new THREE.Mesh(new THREE.CylinderGeometry(1.09,1.09,.42,20),mat(0xff7a1a,.5)),0,2.5,-1.9);
+  band.rotation.x=Math.PI/2;
+  if(i===4){const dome=add(new THREE.Mesh(new THREE.SphereGeometry(1.15,20,14),white),0,3.35,1.4);
+   const eye=add(new THREE.Mesh(new THREE.SphereGeometry(.3,14,14),new THREE.MeshBasicMaterial({color:0x57c7ff})),0,3.45,2.35)}
+ }
+ const brush=new THREE.Group();brush.position.set(0,0,3.55);g.add(brush);
+ if(!v.transport){const n=i===0?2:i>=3?5:3;
+  for(let k=0;k<n;k++){const disc=new THREE.Mesh(new THREE.CylinderGeometry(.62,.88,.42,18),mat(0xff8c1a,.95));
+   disc.position.set((k-(n-1)/2)*1.15,.24,0);brush.add(disc);
+   const cap=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,.16,14),dark);
+   cap.position.set((k-(n-1)/2)*1.15,.52,0);brush.add(cap)}}
+ const wheels=[];
+ const wz=i===2?[2.5,-2.5]:[2.1,-1.7];
+ for(const z of wz)for(const x of[-1.28,1.28]){
+  const w=new THREE.Mesh(new THREE.CylinderGeometry(.58,.58,.42,18),mat(0x1c2027,.9));
+  w.rotation.z=Math.PI/2;w.position.set(x,.58,z);w.castShadow=true;g.add(w);wheels.push(w)}
+ const lamp=new THREE.SpotLight(0xffe8b8,0,40,.55,.5,1.1);
+ lamp.position.set(0,2.2,3.2);g.add(lamp);lamp.target.position.set(0,0,16);g.add(lamp.target);
+ [-.8,.8].forEach(x=>{const bulb=new THREE.Mesh(new THREE.SphereGeometry(.15,10,10),
+  new THREE.MeshBasicMaterial({color:0xffe2a8}));bulb.position.set(x,1.3,3.3);g.add(bulb)});
+ const sign=textSprite(v.name.toUpperCase()+' · E','#7CFC9A',42);
+ sign.scale.set(7.2,1.12,1);sign.position.set(0,5,-.4);g.add(sign);
+ blobShadow(g,0,.03,0,3.8);
+ g.scale.setScalar(sc);
+ g.userData={kind:'vehicle',veh:i,brush,wheels,lamp,sign};
+ return g}
+function spawnVehicles(){
+ VEHICLES.forEach((v,i)=>{
+  if(!S.vehiclesOwned[i]){if(vehMeshes[i])vehMeshes[i].visible=false;return}
+  if(!vehMeshes[i]){vehMeshes[i]=makeVehicleMesh(i);scene.add(vehMeshes[i]);
+   const st=S.vehState[i];
+   if(st){vehMeshes[i].position.set(st.x,0,st.z);vehMeshes[i].rotation.y=st.ry||0}
+   else{vehMeshes[i].position.set(16+i*7,0,20);vehMeshes[i].rotation.y=-.6}}
+  vehMeshes[i].visible=true;applyVehFx(i)})}
+function applyVehFx(i){const m=vehMeshes[i];if(!m)return;
+ const lv=S.vehUp[i].flood||0;
+ m.userData.lamp.intensity=lv?[0,160,320][lv]:26;
+ m.userData.lamp.distance=[26,36,47][lv]||26}
+window.__spawnVehicles=spawnVehicles;window.__applyVehFx=applyVehFx;
+spawnVehicles();
+const driveMesh=()=>drivingVeh>=0?vehMeshes[drivingVeh]:manualTruck;
+function vehHopperUnits(i){return vehHopperKg(i)*KG_UNITS}
 function toggleDrive(){
- if(!S.started||!$('shop').hidden||paused)return;
- if(!driving&&camera.position.distanceTo(manualTruck.position)<7){
-  driving=true;manualSign.visible=false;toolGroup.visible=false;ensureAudio();
-  toast('🚛 Driving! WASD / stick to drive, sweeping as you go. E to hop out.')}
- else if(driving){driving=false;truckSpeed=0;manualSign.visible=true;toolGroup.visible=true;
-  camera.position.set(manualTruck.position.x+3.4,1.7,manualTruck.position.z+1);
-  toast('Parked. Back on foot.')}
- else toast('Walk to your truck first (blue sign)')}
-addEventListener('keydown',e=>{if(e.code==='KeyE')toggleDrive()});
+ if(!S.started||!$('shop').hidden||paused||buildMode)return;
+ if(driving){const m=driveMesh();driving=false;truckSpeed=0;cruiseOn=false;
+  manualSign.visible=true;toolGroup.visible=true;
+  vehMeshes.forEach(vm=>{if(vm)vm.userData.sign.visible=true});
+  camera.position.set(m.position.x+3.6,1.7,m.position.z+1);save();
+  toast('Parked. Back on foot.');return}
+ /* nearest drivable: owned vehicles first, then legacy truck */
+ let best=-2,bd=8;
+ vehMeshes.forEach((m,i)=>{if(m&&S.vehiclesOwned[i]){
+  const d=camera.position.distanceTo(m.position);if(d<bd){bd=d;best=i}}});
+ const td=camera.position.distanceTo(manualTruck.position);
+ if(best===-2&&td<7)best=-1;
+ if(best===-2){toast(S.vehiclesOwned.some(Boolean)?'Walk to a vehicle first (green sign)':'Walk to your truck first (blue sign)');return}
+ driving=true;drivingVeh=best;S.activeVehicle=best;cruiseOn=false;
+ manualSign.visible=false;toolGroup.visible=false;ensureAudio();
+ vehMeshes.forEach(vm=>{if(vm)vm.userData.sign.visible=false});
+ const name=best>=0?VEHICLES[best].name:'your truck';
+ toast(best>=0&&VEHICLES[best].transport
+  ?`🚌 Driving the Crew Transport! Helpers near you move +30% faster. E to hop out.`
+  :`🚛 Driving ${name}! Sweeping as you go, unload at the depot. Shift turbo · C cruise · E hop out.`)}
+addEventListener('keydown',e=>{if(e.code==='KeyE')toggleDrive();
+ if(e.code==='KeyC'&&driving&&drivingVeh>=0){
+  if(S.vehUp[drivingVeh].cruise){cruiseOn=!cruiseOn;cruiseSpeed=Math.max(3,Math.abs(truckSpeed));
+   toast(cruiseOn?`🧭 Cruise control ON at ${cruiseSpeed.toFixed(0)} m/s`:'🧭 Cruise control OFF')}
+  else toast('🧭 Buy Cruise Control for this vehicle in the Garage tab')}});
 function updateManualTruck(dt){
  if(!driving)return;
- const accel=(keys.KeyW?1:0)-(keys.KeyS?1:0)-touchMove.y;
- truckSpeed+=accel*9*dt;truckSpeed*=Math.pow(.32,dt);
- truckSpeed=Math.max(-6,Math.min(CONFIG.manualTruck.maxSpeed,truckSpeed));
+ const m=driveMesh();if(!m){driving=false;return}
+ const vi=drivingVeh;
+ const maxSp=vi>=0?vehSpeed(vi):CONFIG.manualTruck.maxSpeed;
+ const turboLv=vi>=0?(S.vehUp[vi].turbo||0):0;
+ const turbo=(keys.ShiftLeft||keys.ShiftRight)&&turboLv>0;
+ const cap=maxSp*(turbo?[1,1.5,1.65][turboLv]:1);
+ let accel=(keys.KeyW?1:0)-(keys.KeyS?1:0)-touchMove.y;
+ if(cruiseOn&&accel===0){truckSpeed+=(cruiseSpeed-truckSpeed)*Math.min(1,dt*1.6)}
+ else{truckSpeed+=accel*(vi>=0?10:9)*dt;truckSpeed*=Math.pow(.32,dt)}
+ if(accel<0)cruiseOn=false;
+ truckSpeed=Math.max(-6,Math.min(cap,truckSpeed));
  const steer=((keys.KeyA?1:0)-(keys.KeyD?1:0))-touchMove.x;
- if(Math.abs(truckSpeed)>.25)manualTruck.rotation.y+=steer*dt*.85*Math.sign(truckSpeed)*Math.min(1,Math.abs(truckSpeed)/5);
- manualTruck.position.x+=Math.sin(manualTruck.rotation.y)*truckSpeed*dt;
- manualTruck.position.z+=Math.cos(manualTruck.rotation.y)*truckSpeed*dt;
- resolveCollisions(manualTruck.position,2.5);
- const d=Math.hypot(manualTruck.position.x,manualTruck.position.z);
- if(d>WORLD/2-6){manualTruck.position.x*=(WORLD/2-6)/d;manualTruck.position.z*=(WORLD/2-6)/d;truckSpeed=0}
- manualTruck.userData.brush.children.forEach(c=>c.rotation.y+=dt*14);
- manualTruck.userData.wheels.forEach(w=>w.rotation.x+=truckSpeed*dt*1.6);
- if(Math.abs(truckSpeed)>.6&&S.storage<S.capacity){checkGold(manualTruck.position.x,manualTruck.position.z);
-  const fx=manualTruck.position.x+Math.sin(manualTruck.rotation.y)*3.6;
-  const fz=manualTruck.position.z+Math.cos(manualTruck.rotation.y)*3.6;
-  sweepHelper(fx,fz,CONFIG.manualTruck.radius,CONFIG.manualTruck.rate*(1+S.truckUp*.6),dt,manualTruck.rotation.y,playerAdd);hud();puff(fx,fz,2);
-  if(NET.role==='guest')queueSweepIntent(fx,fz,CONFIG.manualTruck.radius,CONFIG.manualTruck.rate*(1+S.truckUp*.6),dt,'circle',manualTruck.rotation.y)}
+ if(Math.abs(truckSpeed)>.25)m.rotation.y+=steer*dt*.85*Math.sign(truckSpeed)*Math.min(1,Math.abs(truckSpeed)/5);
+ m.position.x+=Math.sin(m.rotation.y)*truckSpeed*dt;
+ m.position.z+=Math.cos(m.rotation.y)*truckSpeed*dt;
+ resolveCollisions(m.position,2.5*(vi>=0?VEHICLES[vi].scale:1));
+ const d=Math.hypot(m.position.x,m.position.z);
+ if(d>WORLD/2-6){m.position.x*=(WORLD/2-6)/d;m.position.z*=(WORLD/2-6)/d;truckSpeed=0}
+ if(m.userData.brush)m.userData.brush.children.forEach(c=>c.rotation.y+=dt*14);
+ if(m.userData.wheels)m.userData.wheels.forEach(w=>w.rotation.x+=truckSpeed*dt*1.6);
+ if(vi>=0){const st=S.vehState[vi]||(S.vehState[vi]={x:m.position.x,z:m.position.z,ry:m.rotation.y,hopper:0,valueSum:0});
+  st.x=m.position.x;st.z=m.position.z;st.ry=m.rotation.y}
+ if(Math.abs(truckSpeed)>.6){
+  checkGold(m.position.x,m.position.z);
+  const fx=m.position.x+Math.sin(m.rotation.y)*3.6*(vi>=0?VEHICLES[vi].scale:1);
+  const fz=m.position.z+Math.cos(m.rotation.y)*3.6*(vi>=0?VEHICLES[vi].scale:1);
+  if(vi<0){if(S.storage<S.capacity){
+   sweepHelper(fx,fz,CONFIG.manualTruck.radius,CONFIG.manualTruck.rate*(1+S.truckUp*.6),dt,m.rotation.y,playerAdd);hud();puff(fx,fz,2);
+   if(NET.role==='guest')queueSweepIntent(fx,fz,CONFIG.manualTruck.radius,CONFIG.manualTruck.rate*(1+S.truckUp*.6),dt,'circle',m.rotation.y)}}
+  else if(!VEHICLES[vi].transport){
+   const st=S.vehState[vi],capU=vehHopperUnits(vi);
+   if(st.hopper<capU){
+    sweepHelper(fx,fz,vehRadius(vi),vehRate(vi),dt,m.rotation.y,(units,vf)=>{
+     const acc=Math.min(units,capU-st.hopper);st.hopper+=acc;st.valueSum=(st.valueSum||0)+acc*vf;return acc});
+    hud();puff(fx,fz,2);
+    if(NET.role==='guest')queueSweepIntent(fx,fz,vehRadius(vi),vehRate(vi),dt,'circle',m.rotation.y)
+    if(st.hopper>=capU&&!st.fullToast){st.fullToast=1;toast(`🧺 ${VEHICLES[vi].name} hopper full (${vehHopperKg(vi)} kg) — unload at the depot`)}
+    if(st.hopper<capU*.9)st.fullToast=0}}}
  /* chase camera */
- const back=11.5,up=5.2;
- const cx=manualTruck.position.x-Math.sin(manualTruck.rotation.y+yaw*.0)*back;
- const cz=manualTruck.position.z-Math.cos(manualTruck.rotation.y)*back;
+ const back=11.5*(vi>=0?VEHICLES[vi].scale:1),up=5.2;
+ const cx=m.position.x-Math.sin(m.rotation.y)*back;
+ const cz=m.position.z-Math.cos(m.rotation.y)*back;
  camera.position.x+=(cx-camera.position.x)*Math.min(1,dt*4);
  camera.position.z+=(cz-camera.position.z)*Math.min(1,dt*4);
  camera.position.y+=(up-camera.position.y)*Math.min(1,dt*4);
- camera.lookAt(manualTruck.position.x,1.6,manualTruck.position.z);
+ camera.lookAt(m.position.x,1.6,m.position.z);
 }
 
 
@@ -1738,8 +1956,9 @@ function gamepadTick(dt){
   pitch=Math.max(-1.25,Math.min(1.25,pitch-(S.settings.invertY?-1:1)*ry*dt*1.9*S.settings.sensitivity));
  }else{
   truckSpeed+=(-ly)*9*dt;truckSpeed*=Math.pow(.32,dt);
-  truckSpeed=Math.max(-6,Math.min(CONFIG.manualTruck.maxSpeed,truckSpeed));
-  if(Math.abs(truckSpeed)>.25)manualTruck.rotation.y+=-lx*dt*.85*Math.sign(truckSpeed)*Math.min(1,Math.abs(truckSpeed)/5);
+  const gpCap=drivingVeh>=0?vehSpeed(drivingVeh)*(S.vehUp[drivingVeh].turbo?1.5:1):CONFIG.manualTruck.maxSpeed;
+  truckSpeed=Math.max(-6,Math.min(gpCap,truckSpeed));
+  if(Math.abs(truckSpeed)>.25)driveMesh().rotation.y+=-lx*dt*.85*Math.sign(truckSpeed)*Math.min(1,Math.abs(truckSpeed)/5);
  }
  sweeping=!!(gp.buttons[7]&&gp.buttons[7].pressed)||sweeping&&!!(gp.buttons[7]&&gp.buttons[7].pressed);
  const pressed=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed);
@@ -1813,6 +2032,363 @@ function conveyorTick(dt){
     toast(`🎞️ Conveyor delivered ${sold} dust → +${pay} credits`);
     launchRocket(nearestDepot(BELT_TO.x,BELT_TO.z));save();hud()}}}
 }
+
+/* ---------- Phase 2: Build Menu, power, automation ---------- */
+let buildMode=null,buildGhost=null,buildRy=0; /* buildMode = item type being placed */
+const buildGroup=new THREE.Group();scene.add(buildGroup);
+const buildingMeshes=new Map();
+const beltCrates=[];
+function powerStats(){
+ let gen=0,use=0,batCap=0;
+ for(const b of S.buildings){const it=buildItem(b.type);if(!it)continue;
+  gen+=it.gen||0;use+=it.power||0;batCap+=it.storage||0}
+ return{gen,use,batCap}}
+function powerEff(){const{gen,use}=powerStats();if(use<=0)return 1;
+ if(gen>=use)return 1;if(S.batteryKwh>0.01)return 1;return Math.max(0,gen/use)}
+function makeBuildingMesh(b){
+ const it=buildItem(b.type),g=new THREE.Group();
+ const white=mat(0xf4f6f8,.42),orange=mat(0xff7a1a,.5),dark=mat(0x232a35,.65),grey=mat(0x6b7280,.6);
+ const add=(m,x=0,y=0,z=0)=>{m.position.set(x,y,z);m.castShadow=true;g.add(m);return m};
+ const box=(w,h,d,c,x,y,z)=>add(new THREE.Mesh(new THREE.BoxGeometry(w,h,d),c),x,y,z);
+ const cyl=(r1,r2,h,c,x,y,z,seg=16)=>add(new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg),c),x,y,z);
+ switch(b.type){
+  case 'belt':{const belt=box(1.5,.18,4,dark,0,.72,0);
+   for(let i=-1;i<=1;i++){const r=cyl(.11,.11,1.5,mat(0xffb02e,.6),0,.86,i*1.5,10);r.rotation.z=Math.PI/2;
+    box(.16,.72,.16,grey,-.6,.36,i*1.5);box(.16,.72,.16,grey,.6,.36,i*1.5)}
+   const arrow=add(new THREE.Mesh(new THREE.ConeGeometry(.42,.9,4),new THREE.MeshBasicMaterial({color:0xffb02e})),0,1.02,1.2);
+   arrow.rotation.x=Math.PI/2;break}
+  case 'splitter':case 'merger':{
+   cyl(1.15,1.3,.8,b.type==='splitter'?mat(0x14b8c4,.5):mat(0xe84393,.5),0,.4,0,8);
+   const cone=add(new THREE.Mesh(new THREE.ConeGeometry(.55,1,4),orange),0,1.35,0);
+   if(b.type==='splitter')cone.rotation.y=Math.PI/4;break}
+  case 'solarpost':case 'solartwin':case 'solartracker':{
+   const n=b.type==='solarpost'?1:b.type==='solartwin'?2:3;
+   cyl(.16,.24,1.8,dark,0,.9,0);
+   for(let i=0;i<n;i++){const panel=box(3.4,.12,2.2,
+     new THREE.MeshStandardMaterial({map:TEXS.solar,roughness:.28,metalness:.6,envMapIntensity:1.1}),
+     (i-(n-1)/2)*2.2,2.05,(i%2)*.5-.25);panel.rotation.x=-.5;panel.rotation.y=(i-(n-1)/2)*.35}
+   cyl(1.3,1.5,.24,dark,0,.12,0,8);break}
+  case 'battery':{box(2.2,2.4,1.4,mat(0x2f6fd6,.45),0,1.2,0);
+   for(let i=0;i<4;i++)box(.34,1.7,.1,new THREE.MeshBasicMaterial({color:0x7CFC9A}),-.72+i*.48,1.2,.72);
+   box(2.3,.3,1.5,orange,0,2.55,0);break}
+  case 'garage':{box(11,.35,9,dark,0,.17,0);
+   box(.35,4.6,9,white,-5.3,2.3,0);box(.35,4.6,9,white,5.3,2.3,0);
+   box(11,4.6,.35,white,0,2.3,-4.3);
+   const roof=box(11.6,.35,9.6,orange,0,4.85,0);
+   const sign=textSprite('GARAGE','#ffb02e',52);sign.scale.set(8,1.25,1);sign.position.set(0,6.1,0);g.add(sign);
+   [-3.4,0,3.4].forEach(x=>box(.28,4.6,.28,dark,x,2.3,4.3));break}
+  case 'packager':{box(2.6,2.2,2.6,mat(0xe8b13c,.5),0,1.1,0);
+   box(1.6,.9,.2,dark,0,1.25,1.32);
+   const arm=box(.22,1.6,.22,grey,1.5,2.2,0);arm.rotation.z=-.6;
+   cyl(.7,.85,.7,orange,0,2.55,0);break}
+  case 'robot1':case 'robot2':{const big=b.type==='robot2';
+   cyl(big?1.7:1.25,big?1.9:1.45,.7,white,0,.35,0,20);
+   const ring=add(new THREE.Mesh(new THREE.TorusGeometry(big?6.4:4.6,.07,6,64),
+    new THREE.MeshBasicMaterial({color:0x57c7ff,transparent:true,opacity:.35})),0,.1,0);
+   ring.rotation.x=Math.PI/2;
+   const rover=new THREE.Group();rover.name='rover';
+   const disc=new THREE.Mesh(new THREE.CylinderGeometry(big?.95:.7,big?1.05:.8,.34,22),mat(big?0xe84393:0x14b8c4,.5));
+   disc.position.y=.24;disc.castShadow=true;rover.add(disc);
+   const eye=new THREE.Mesh(new THREE.SphereGeometry(.17,12,12),new THREE.MeshBasicMaterial({color:0x57c7ff}));
+   eye.position.y=.55;rover.add(eye);g.add(rover);
+   const sign=textSprite(big?'ROBOT VACUUM MK II':'ROBOT VACUUM MK I','#57c7ff',40);
+   sign.scale.set(7,1.1,1);sign.position.y=2.6;g.add(sign);break}
+  case 'pressure':{const tank=cyl(1.7,1.7,4.6,white,0,2.6,0,22);
+   cyl(1.78,1.78,.5,orange,0,3.9,0,22);cyl(1.2,1.7,1.1,dark,0,.55,0,18);
+   const pipe=cyl(.22,.22,2.6,grey,1.9,2.2,0);pipe.rotation.z=.5;
+   const sign=textSprite('PRESSURE CHAMBER','#ffb02e',40);sign.scale.set(8,1.25,1);sign.position.y=6;g.add(sign);break}
+  case 'stonepress':{box(4.4,3.4,4,mat(0x39414e,.55),0,1.7,0);
+   box(3.2,1.1,3,orange,0,3.95,0);
+   const gem=add(new THREE.Mesh(new THREE.OctahedronGeometry(.85),
+    new THREE.MeshPhysicalMaterial({color:0x9fd8ff,roughness:.08,metalness:.2,transparent:true,opacity:.9})),0,5.4,0);
+   gem.name='gem';
+   const sign=textSprite('STONE PRESS','#9fd8ff',44);sign.scale.set(7.5,1.18,1);sign.position.y=7.2;g.add(sign);break}
+  case 'catcher':{cyl(.3,.45,5.4,dark,0,2.7,0);
+   const dish=add(new THREE.Mesh(new THREE.SphereGeometry(2.5,22,12,0,Math.PI*2,0,Math.PI/2.6),
+    new THREE.MeshStandardMaterial({color:0xe8e2d2,side:THREE.DoubleSide,roughness:.4})),0,5.6,0);
+   dish.rotation.x=Math.PI;
+   cyl(1.7,2,.9,orange,0,.45,0,18);
+   const sign=textSprite('CAPSULE CATCHER','#ffb02e',40);sign.scale.set(8,1.25,1);sign.position.y=8.6;g.add(sign);break}
+  case 'joonas':{const rover=new THREE.Group();rover.name='rover';
+   const body=new THREE.Mesh(new THREE.BoxGeometry(4.4,2.2,7),mat(0xffb02e,.42));
+   body.position.y=1.9;body.castShadow=true;rover.add(body);
+   const cab=new THREE.Mesh(new THREE.BoxGeometry(3.6,1.8,2.2),white);cab.position.set(0,3.6,2.2);rover.add(cab);
+   const tank=new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.7,4.6,20),white);
+   tank.rotation.x=Math.PI/2;tank.position.set(0,3.7,-1.4);rover.add(tank);
+   const crown=new THREE.Mesh(new THREE.ConeGeometry(1,1.6,6),new THREE.MeshBasicMaterial({color:0xffe27a}));
+   crown.position.set(0,5.6,2.2);rover.add(crown);
+   for(let k=-2;k<=2;k++){const disc=new THREE.Mesh(new THREE.CylinderGeometry(.95,1.25,.5,18),mat(0xff8c1a,.95));
+    disc.position.set(k*1.7,.3,4.3);rover.add(disc)}
+   for(const z of[2.6,-2.6])for(const x of[-2.3,2.3]){
+    const w=new THREE.Mesh(new THREE.CylinderGeometry(.95,.95,.6,20),mat(0x1c2027,.9));
+    w.rotation.z=Math.PI/2;w.position.set(x,.95,z);rover.add(w)}
+   const sign=textSprite('J.O.O.N.A.S.','#ffe27a',48);sign.scale.set(9,1.4,1);sign.position.y=7.6;rover.add(sign);
+   g.add(rover);break}
+ }
+ g.position.set(b.x,0,b.z);g.rotation.y=b.ry||0;
+ return g}
+let lastBuildingsJSON='';
+function rebuildBuildings(force){
+ const json=JSON.stringify(S.buildings.map(b=>[b.type,Math.round(b.x*10),Math.round(b.z*10),Math.round((b.ry||0)*100)]));
+ if(!force&&json===lastBuildingsJSON)return;
+ lastBuildingsJSON=json;
+ while(buildGroup.children.length)buildGroup.remove(buildGroup.children[0]);
+ buildingMeshes.clear();
+ S.buildings.forEach((b,i)=>{const m=makeBuildingMesh(b);buildGroup.add(m);buildingMeshes.set(i,m)});
+ S.garage=S.buildings.some(b=>b.type==='garage')?1:(S.garage&&S.buildings.length?S.garage:S.garage);
+ if(S.buildings.some(b=>b.type==='garage'))S.garage=1;
+}
+rebuildBuildings(true);
+function buildingFootprint(type){return{garage:6,joonas:4,stonepress:3,pressure:2.6,catcher:2.4,robot2:2,robot1:1.6,solartracker:3,solartwin:2.4,belt:1.2}[type]||1.8}
+function placementValid(type,x,z){
+ if(Math.hypot(x,z)>WORLD/2-8)return 'Too close to the edge of the Moon';
+ const it=buildItem(type);
+ if(it.unique&&S.buildings.some(b=>b.type===type))return it.name+' is unique — already built';
+ for(const b of S.buildings){
+  if(Math.hypot(x-b.x,z-b.z)<buildingFootprint(type)+buildingFootprint(b.type)*.7)
+   return 'Too close to the '+buildItem(b.type).name}
+ for(const c of colliders)if(c.big&&Math.hypot(x-c.x,z-c.z)<c.r+buildingFootprint(type)*.7)
+  return 'Blocked by a base structure or rock';
+ if(Math.hypot(x,z+6)<8)return 'Too close to the depot';
+ return null}
+function placeBuilding(type,x,z,ry,quiet){
+ const it=buildItem(type);if(!it)return false;
+ const bad=placementValid(type,x,z);
+ if(bad){if(!quiet)toast('🏗️ '+bad);return false}
+ if(S.credits<it.cost){if(!quiet)toast(`🏗️ Need ${it.cost} credits for ${it.name}`);return false}
+ S.credits-=it.cost;
+ S.buildings.push({type,x:Math.round(x*10)/10,z:Math.round(z*10)/10,ry:ry||0,buf:0,val:1,caps:0,rx:x,rz:z,tx:x,tz:z,timer:0});
+ if(type==='garage')S.garage=1;
+ rebuildBuildings(true);save();hud();
+ if(!quiet)toast(`${it.icon} ${it.name} built for ${it.cost} credits`);
+ if(NET.role==='host')coopSendAll({t:'state',state:sharedState(),gold:goldList()});
+ return true}
+function renderBuildMenu(){
+ $('buildCredits').textContent=Math.floor(S.credits);
+ const{gen,use,batCap}=powerStats();
+ $('buildItems').innerHTML=BUILD_ITEMS.map(it=>{
+  const owned=it.unique&&S.buildings.some(b=>b.type===it.type);
+  const count=S.buildings.filter(b=>b.type===it.type).length;
+  const pwr=it.gen?`+${it.gen} kW`:it.power?`${it.power} kW`:it.storage?`${it.storage} kWh storage`:'no power';
+  return `<article class="item ${owned?'maxed':S.credits>=it.cost?'afford':'cant'}">
+   <div class="item-top"><div class="item-icon">${it.icon}</div><div>
+   <p class="item-title">${it.name}${count?` (${count} built)`:''}</p>
+   <div class="stat-chips"><span class="stat-chip">${pwr}</span>${it.per?`<span class="stat-chip">${it.per}</span>`:''}<span class="stat-chip">${it.desc}</span></div>
+   </div></div>
+   <div class="item-foot"><button data-build="${it.type}" ${owned||S.credits<it.cost?'disabled':''}>${owned?'Built':it.cost+' credits'}</button>
+   ${!owned&&S.credits<it.cost?`<span class="need">Need ${Math.ceil(it.cost-S.credits)} more</span>`:''}</div></article>`}).join('')
+  +`<p class="shop-empty" style="grid-column:1/-1">⚡ Generation ${gen.toFixed(1)} kW · consumption ${use.toFixed(1)} kW · battery ${S.batteryKwh.toFixed(1)} / ${batCap} kWh</p>`;
+ $('buildItems').querySelectorAll('button[data-build]').forEach(btn=>
+  btn.onclick=()=>startPlacement(btn.dataset.build))}
+function toggleBuildMenu(force){
+ const bm=$('buildMenu');
+ const show=force!==undefined?force:bm.hidden;
+ if(show&&!S.buildingTool){toast('🛠️ Buy the Building Tool first (shop B, Supply Wall · Tools, 50 credits)');return}
+ if(show&&!S.started)return;
+ bm.hidden=!show;
+ if(show){renderBuildMenu();if(document.exitPointerLock)document.exitPointerLock()}
+ else if(S.started&&!buildMode&&!document.body.classList.contains('touch'))
+  renderer.domElement.requestPointerLock()}
+$('closeBuild').onclick=()=>toggleBuildMenu(false);
+function startPlacement(type){
+ buildMode=type;buildRy=0;toggleBuildMenu(false);
+ document.body.classList.add('building');
+ if(buildGhost)scene.remove(buildGhost);
+ buildGhost=makeBuildingMesh({type,x:0,z:0,ry:0});
+ buildGhost.traverse(o=>{if(o.material){o.material=o.material.clone();
+  o.material.transparent=true;o.material.opacity=.55;o.material.depthWrite=false}});
+ scene.add(buildGhost);
+ const it=buildItem(type);
+ $('buildInfo').textContent=`Placing ${it.icon} ${it.name} — ${it.cost} credits · aim, R rotate, click to build, Q cancel`;
+ if(!document.body.classList.contains('touch'))renderer.domElement.requestPointerLock();
+ toast(`🏗️ Placing ${it.name}: aim with the ghost, click to build`)}
+function cancelPlacement(){
+ buildMode=null;document.body.classList.remove('building');
+ if(buildGhost){scene.remove(buildGhost);buildGhost=null}}
+function confirmPlacement(){
+ if(!buildMode||!buildGhost)return;
+ window.__justPlaced=performance.now();sweeping=false;
+ const it=buildItem(buildMode),x=buildGhost.position.x,z=buildGhost.position.z;
+ if(NET.role==='guest'){
+  const bad=placementValid(buildMode,x,z);
+  if(bad){toast('🏗️ '+bad);return}
+  coopSend({t:'place',type:buildMode,x,z,ry:buildRy});
+  toast(`🏗️ Asked the host to build ${it.name}…`);cancelPlacement();return}
+ if(placeBuilding(buildMode,x,z,buildRy)){
+  if(S.credits>=it.cost&&buildMode==='belt')return; /* keep placing belt segments */
+  cancelPlacement()}}
+$('buildRotate').onclick=()=>{buildRy+=Math.PI/4};
+$('buildPlace').onclick=confirmPlacement;
+$('buildCancel').onclick=cancelPlacement;
+if($('btnBuild'))$('btnBuild').addEventListener('click',()=>toggleBuildMenu());
+if($('btnPlace'))$('btnPlace').addEventListener('click',confirmPlacement);
+addEventListener('keydown',e=>{
+ if(e.code==='KeyQ'&&S.started&&$('pause').hidden&&$('shop').hidden){
+  if(buildMode)cancelPlacement();else toggleBuildMenu()}
+ if(e.code==='KeyR'&&buildMode)buildRy+=Math.PI/4;
+ if(e.code==='Escape'&&buildMode)cancelPlacement();
+ if(e.code==='Delete'&&S.started&&NET.role!=='guest'){
+  let bi=-1,bd=9;S.buildings.forEach((b,i)=>{
+   const d=Math.hypot(camera.position.x-b.x,camera.position.z-b.z);
+   if(d<bd){bd=d;bi=i}});
+  if(bi>=0){const b=S.buildings[bi],it=buildItem(b.type);
+   const refund=Math.floor(it.cost*.5);S.credits+=refund;
+   S.buildings.splice(bi,1);
+   if(b.type==='garage'&&!S.buildings.some(x=>x.type==='garage'))S.garage=0;
+   rebuildBuildings(true);save();hud();
+   toast(`🏗️ Demolished ${it.name} (+${refund} credits refund)`);
+   if(NET.role==='host')coopSendAll({t:'state',state:sharedState(),gold:goldList()})}}});
+addEventListener('mousedown',e=>{
+ if(e.button===0&&buildMode&&S.started&&$('shop').hidden&&$('buildMenu').hidden){
+  e.preventDefault();confirmPlacement()}},true);
+/* ghost follows aim */
+function buildGhostTick(){
+ if(!buildMode||!buildGhost)return;
+ const aim=aimPoint();
+ const x=Math.round(aim.x),z=Math.round(aim.z);
+ buildGhost.position.set(x,0,z);buildGhost.rotation.y=buildRy;
+ const bad=placementValid(buildMode,x,z)||(S.credits<buildItem(buildMode).cost?'Not enough credits':null);
+ buildGhost.traverse(o=>{if(o.material&&o.material.color)
+  o.material.opacity=bad?.3:.6});
+ $('buildInfo').textContent=`Placing ${buildItem(buildMode).name} — ${buildItem(buildMode).cost} credits`+
+  (bad?` · ⚠️ ${bad}`:' · click / PLACE to build · R rotate · Q cancel')}
+/* ---- automation ---- */
+let autoToastT=0,resourceSellT=0;
+function sellUnits(units,valFactor,mult,label){
+ const sold=Math.floor(units);if(sold<1)return 0;
+ const raw=sold*CONFIG.saleValue*(valFactor||1)*(mult||1)*saleMult()+(S.__payCarry||0);
+ const pay=Math.floor(raw);S.__payCarry=raw-pay;
+ S.credits+=pay;if(sold>=60)S.ships++;S.stats.dustSold+=sold;
+ if(performance.now()-autoToastT>4000){toast(`${label}: ${sold} dust → +${pay} credits`);autoToastT=performance.now()}
+ save();hud();return pay}
+function beltTarget(b){
+ const fx=Math.sin(b.ry||0),fz=Math.cos(b.ry||0);
+ let best=null,bd=8;
+ S.buildings.forEach((o,i)=>{if(o===b)return;
+  const dx=o.x-b.x,dz=o.z-b.z,d=Math.hypot(dx,dz);
+  if(d<bd&&d>.5&&(dx*fx+dz*fz)/d>.45){bd=d;best=o}});
+ const dep=nearestDepot(b.x+fx*4,b.z+fz*4);
+ if(Math.hypot(dep.x-(b.x+fx*4),dep.z-(b.z+fz*4))<7)return{depot:dep};
+ return best}
+function automationTick(dt,time){
+ buildGhostTick();
+ const{gen,use,batCap}=powerStats();
+ /* battery buffer: 30x time so charge/drain is visible in play */
+ if(gen>use)S.batteryKwh=Math.min(batCap,S.batteryKwh+(gen-use)*dt/30);
+ else if(use>gen)S.batteryKwh=Math.max(0,S.batteryKwh-(use-gen)*dt/30);
+ const eff=powerEff(),hostSide=NET.role!=='guest';
+ /* power HUD */
+ const ph=$('powerHud');
+ if(ph){const show=S.buildings.length>0;ph.hidden=!show;
+  if(show){$('powerGen').textContent=gen.toFixed(1);$('powerUse').textContent=use.toFixed(1);
+   $('powerBat').textContent=S.batteryKwh.toFixed(1)+' / '+batCap;
+   $('powerWarn').textContent=eff<1?' · ⚠️ UNDERPOWERED — machines slowed/paused':''}}
+ if(!hostSide){ /* guests: rover visuals follow synced positions */
+  S.buildings.forEach((b,i)=>{const m=buildingMeshes.get(i);if(!m)return;
+   const rover=m.getObjectByName('rover');
+   if(rover&&b.rx!==undefined){rover.position.x+=(b.rx-b.x-rover.position.x)*Math.min(1,dt*4);
+    rover.position.z+=(b.rz-b.z-rover.position.z)*Math.min(1,dt*4)}});
+  return}
+ const hasSplitter=S.buildings.some(b=>b.type==='splitter');
+ const hasMerger=S.buildings.some(b=>b.type==='merger');
+ const catcher=S.buildings.find(b=>b.type==='catcher');
+ /* player loading into nearby belt/machine */
+ if(S.storage>=1&&!driving){
+  for(const b of S.buildings){
+   if(!['belt','packager','pressure','stonepress'].includes(b.type))continue;
+   if(Math.hypot(camera.position.x-b.x,camera.position.z-b.z)<3.4){
+    const move=Math.min(S.storage,180*dt);
+    const avgV=S.storage>0?(S.valueSum||S.storage)/S.storage:1;
+    b.buf=(b.buf||0)+move;b.val=((b.val||1)*(b.buf-move)+avgV*move)/Math.max(b.buf,.001);
+    S.storage-=move;S.valueSum=Math.max(0,(S.valueSum||0)-move*avgV);
+    if(S.storage<1){S.bankedMult=1;combo=0;$('combo').style.opacity=0}
+    hud();break}}}
+ S.buildings.forEach((b,i)=>{
+  const it=buildItem(b.type),m=buildingMeshes.get(i);
+  b.buf=b.buf||0;b.val=b.val||1;b.caps=b.caps||0;
+  if(b.type==='belt'){
+   if(b.buf>0&&eff>0){
+    const rate=140*(hasSplitter?1.6:1)*eff*(1+S.beltLv*CONFIG.upgrades.belt.per);
+    const move=Math.min(b.buf,rate*dt),t=beltTarget(b);
+    if(t&&t.depot){b.buf-=move;sellUnits(move,b.val,1,'🎞️ Belt delivered')}
+    else if(t){const cap=(hasMerger?9000:3000);
+     const acc=Math.min(move,Math.max(0,cap-(t.buf||0)));
+     t.buf=(t.buf||0)+acc;t.val=((t.val||1)*(t.buf-acc)+b.val*acc)/Math.max(t.buf,.001);
+     b.buf-=acc}
+    /* visual crate */
+    if(Math.random()<dt*3&&beltCrates.length<40){
+     const crate=new THREE.Mesh(new THREE.BoxGeometry(.7,.55,.7),mat(0xffb02e,.7));
+     crate.position.set(b.x,1.2,b.z);scene.add(crate);
+     beltCrates.push({crate,x:b.x,z:b.z,ry:b.ry||0,t:0})}}
+  }
+  else if(b.type==='packager'&&eff>0){
+   const pack=Math.min(b.buf,160*eff*dt);b.buf-=pack;b.caps+=pack;
+   if(b.caps>=300){const units=b.caps;b.caps=0;
+    sellUnits(units,b.val,1.25,'📦 Packager capsules sold')}}
+  else if(b.type==='pressure'&&eff>0){
+   const conv=Math.min(b.buf,120*eff*dt);b.buf-=conv;
+   S.resources.sand+=conv; /* dust -> Moon Sand, 2x value on sale */ }
+  else if(b.type==='stonepress'&&eff>0){
+   const conv=Math.min(b.buf,S.resources.sand,90*eff*dt);
+   b.buf-=conv;S.resources.sand-=conv;S.resources.stone+=conv;
+   const gem=m&&m.getObjectByName('gem');
+   if(gem){gem.rotation.y+=dt*2;gem.position.y=5.4+Math.sin(time*2.4)*.18}}
+  else if(b.type==='catcher'){
+   if(b.buf>=6000){const units=b.buf;b.buf=0;sellUnits(units,1,1,'🧲 Capsule Catcher emptied')}}
+  else if(b.type==='robot1'||b.type==='robot2'){
+   const big=b.type==='robot2',rover=m&&m.getObjectByName('rover');
+   b.timer=(b.timer||0)-dt;
+   if(b.timer<=0){const a=Math.random()*Math.PI*2,r=(big?6.4:4.6)*Math.sqrt(Math.random());
+    b.tx=b.x+Math.cos(a)*r;b.tz=b.z+Math.sin(a)*r;b.timer=5+Math.random()*4}
+   const dx=(b.tx??b.x)-(b.rx??b.x),dz=(b.tz??b.z)-(b.rz??b.z),dist=Math.hypot(dx,dz);
+   if(dist>.2){const sp=(big?4.6:3.4)*Math.max(eff,.15);
+    b.rx=(b.rx??b.x)+dx/dist*sp*dt;b.rz=(b.rz??b.z)+dz/dist*sp*dt}
+   if(rover){rover.position.x=(b.rx??b.x)-b.x;rover.position.z=(b.rz??b.z)-b.z;
+    rover.rotation.y=Math.atan2(dx,dz)}
+   if(eff>0&&b.buf<(big?9000:4200)){
+    sweepArea(b.rx??b.x,b.rz??b.z,big?4.6:3.2,(big?55:30)*eff,dt,'circle',0,(units,vf)=>{
+     const acc=Math.min(units,(big?9000:4200)-b.buf);b.buf+=acc;
+     b.val=((b.val||1)*(b.buf-acc)+vf*acc)/Math.max(b.buf,.001);return acc})}
+   if(b.buf>=(big?9000:4200)*.98){const units=b.buf;b.buf=0;
+    sellUnits(units,b.val,1,(big?'🤖 Robot Vacuum Mk II':'🤖 Robot Vacuum Mk I')+' dock sold');
+    launchRocket(nearestDepot(b.x,b.z))}}
+  else if(b.type==='joonas'){
+   const rover=m&&m.getObjectByName('rover');
+   b.timer=(b.timer||0)-dt;
+   const capU=3000*KG_UNITS;
+   const full=b.buf>=capU*.98;
+   if(full){const dep=nearestDepot(b.rx??b.x,b.rz??b.z);b.tx=dep.x;b.tz=dep.z;
+    if(Math.hypot((b.rx??b.x)-dep.x,(b.rz??b.z)-dep.z)<8){
+     const units=b.buf;b.buf=0;
+     const bonus=catcher&&eff>0?1.15:1;
+     if(catcher)catcher.buf=(catcher.buf||0)+Math.min(units,100*KG_UNITS);
+     sellUnits(units,b.val,bonus,'👑 J.O.O.N.A.S. shipment');
+     launchRocket(dep)}}
+   else if(b.timer<=0){const t=findDustyTarget(b.rx??b.x,b.rz??b.z);
+    b.tx=t.x;b.tz=t.z;b.timer=14}
+   const dx=(b.tx??b.x)-(b.rx??b.x),dz=(b.tz??b.z)-(b.rz??b.z),dist=Math.hypot(dx,dz);
+   if(dist>.5){const sp=9.5;b.rx=(b.rx??b.x)+dx/dist*sp*dt;b.rz=(b.rz??b.z)+dz/dist*sp*dt}
+   if(rover){rover.position.x=(b.rx??b.x)-b.x;rover.position.z=(b.rz??b.z)-b.z;
+    rover.rotation.y=Math.atan2(dx,dz)}
+   if(!full)sweepArea(b.rx??b.x,b.rz??b.z,8.6,150,dt,'circle',Math.atan2(dx,dz),(units,vf)=>{
+    const acc=Math.min(units,capU-b.buf);b.buf+=acc;
+    b.val=((b.val||1)*(b.buf-acc)+vf*acc)/Math.max(b.buf,.001);return acc});
+   if(Math.random()<dt*6)puff(b.rx??b.x,b.rz??b.z,2)}
+ });
+ /* belt crate visuals */
+ for(let i=beltCrates.length-1;i>=0;i--){const c=beltCrates[i];c.t+=dt*2.2;
+  c.crate.position.x=c.x+Math.sin(c.ry)*c.t*1.8;
+  c.crate.position.z=c.z+Math.cos(c.ry)*c.t*1.8;
+  if(c.t>2.2){scene.remove(c.crate);beltCrates.splice(i,1)}}
+ /* refined resources auto-sell in batches (Moon Sand 2x, Moonstone 5x) */
+ resourceSellT-=dt;
+ if(resourceSellT<=0){resourceSellT=6;
+  if(S.resources.stone>=600){const u=Math.floor(S.resources.stone);S.resources.stone-=u;
+   sellUnits(u,5,1,'💎 Moonstone sold');launchRocket(nearestDepot(camera.position.x,camera.position.z))}
+  else if(S.resources.sand>=1200){const u=Math.floor(S.resources.sand);S.resources.sand-=u;
+   sellUnits(u,2,1,'🏭 Moon Sand sold');launchRocket(nearestDepot(camera.position.x,camera.position.z))}}
+}
+
 /* zone boundary rings */
 [CONFIG.zones[0].rMax,CONFIG.zones[1].rMax].forEach((r,i)=>{
  const ringM=new THREE.Mesh(new THREE.TorusGeometry(r,.14,6,110),
@@ -1841,6 +2417,10 @@ const OBJECTIVES=[
  {id:'zone3',label:'Unlock the Far Highlands',target:1,reward:350,get:()=>S.zonesUnlocked>=3?1:0},
  {id:'clean15',label:'Clean 15% of the Moon',target:15,reward:800,get:()=>cleanedFrac()*100},
  {id:'clean50',label:'Clean 50% of the Moon',target:50,reward:2000,get:()=>cleanedFrac()*100},
+ {id:'build1',label:'Build your first structure (Q)',target:1,reward:60,get:()=>S.buildings.length},
+ {id:'garage1',label:'Build a Garage',target:1,reward:150,get:()=>S.garage},
+ {id:'veh1',label:'Own a garage vehicle',target:1,reward:200,get:()=>S.vehiclesOwned.filter(Boolean).length},
+ {id:'solar1',label:'Generate 10 kW of solar power',target:10,reward:250,get:()=>powerStats().gen},
 ];
 let objectiveTickAcc=0;
 function objectivesTick(dt){
@@ -1976,6 +2556,8 @@ function minimapTick(dt){
  goldSpots.forEach(g=>dot(g.x,g.z,'#ffe27a',3));
  helpers.forEach(g=>dot(g.position.x,g.position.z,'#57c7ff',2.6));
  dot(manualTruck.position.x,manualTruck.position.z,'#7CFC9A',3.4);
+ vehMeshes.forEach(m=>{if(m&&m.visible)dot(m.position.x,m.position.z,'#7CFC9A',3)});
+ S.buildings.forEach(b=>dot(b.rx??b.x,b.rz??b.z,b.type==='joonas'?'#ffe27a':'#ffb02e',b.type==='joonas'?4:2.2));
  NET.remotes.forEach(r=>dot(r.x,r.z,'#'+r.color.toString(16).padStart(6,'0'),3.6));
  dot(camera.position.x,camera.position.z,'#ffffff',4);
  mm.strokeStyle='rgba(244,241,232,.35)';mm.beginPath();mm.arc(C,C,C-2,0,7);mm.stroke();
@@ -2019,17 +2601,21 @@ function validateSweep(it,tool,WORLD){
 const SHARED_FIELDS=['credits','tool','capacity','speed','drones','robots','truck','zonesUnlocked',
  'depotAuto','depotFast','extraDepots','conveyor','truckUp','ngPlus','milestone','ships','ended',
  'hspeedLv','hstoreLv','goldLv','comboLv','reachLv','sellLv','magnetLv','beltLv','rocketGone',
- 'phase1','toolsOwned','containers','buildingTool','suit','matrix'];
+ 'phase1','toolsOwned','containers','buildingTool','suit','matrix',
+ 'phase2','garage','vehiclesOwned','vehUp','vehState','activeVehicle','buildings','batteryKwh','resources'];
 function sharedState(){const o={};SHARED_FIELDS.forEach(k=>o[k]=S[k]);
  o.objectivesClaimed=[...S.objectivesClaimed];o.zonesRewarded=[...S.zonesRewarded];
  o.stats={...S.stats};return o}
 function applySharedState(o){if(!o)return;
+ const keepHopper=drivingVeh>=0&&S.vehState[drivingVeh]?{...S.vehState[drivingVeh]}:null;
  SHARED_FIELDS.forEach(k=>{if(o[k]!==undefined)S[k]=o[k]});
+ if(keepHopper&&S.vehState[drivingVeh]){S.vehState[drivingVeh].hopper=keepHopper.hopper;
+  S.vehState[drivingVeh].valueSum=keepHopper.valueSum}
  if(o.objectivesClaimed)S.objectivesClaimed=o.objectivesClaimed;
  if(o.zonesRewarded)S.zonesRewarded=o.zonesRewarded;
  if(o.stats)S.stats=Object.assign(S.stats,o.stats);
  milestone=S.milestone||0;syncCapacity();syncSpeed();applySuitFx();
- buildTool();buildExtraDepots();if(S.conveyor)buildConveyor();applyRocketGone();ensureGoldCount();
+ buildTool();buildExtraDepots();if(S.conveyor)buildConveyor();applyRocketGone();ensureGoldCount();spawnVehicles();rebuildBuildings();
  if(conveyorGroup)conveyorGroup.visible=!!S.conveyor;
  hud();if(!$('shop').hidden)renderShop()}
 function goldList(){return goldSpots.map(g=>[Math.round(g.x*10)/10,Math.round(g.z*10)/10])}
@@ -2083,7 +2669,7 @@ function updateCoopBar(){
  $('pauseCoop').textContent=`Co-op: ${NET.role} · room ${NET.code} · ${names.length} player(s)`}
 function myPosMsg(){return{t:'pos',x:camera.position.x,z:camera.position.z,yaw,
  driving,tool:S.tool,sweeping:!!sweeping,
- tx:manualTruck.position.x,tz:manualTruck.position.z,tryaw:manualTruck.rotation.y}}
+ tx:driveMesh().position.x,tz:driveMesh().position.z,tryaw:driveMesh().rotation.y}}
 function applyRemotePos(r,m){
  r.driving=!!m.driving;r.tool=m.tool||0;r.sweeping=!!m.sweeping;
  if(r.driving){r.tx=m.tx;r.tz=m.tz;r.tryaw=m.tryaw}
@@ -2131,11 +2717,13 @@ function handleGuestMessage(conn,m){
    const it=validateSweep(raw,TOOLS[S.tool],WORLD);if(!it)continue;
    /* truck brush is wider than early tools: allow its radius/rate too */
    const truckRate=CONFIG.manualTruck.rate*(1+S.truckUp*.6);
-   if(raw.radius>it.radius&&raw.radius<=CONFIG.manualTruck.radius+1){
-    it.radius=Math.min(raw.radius,CONFIG.manualTruck.radius+1);
-    it.rate=Math.min(raw.rate||it.rate,truckRate*1.25)}
+   const vehMaxR=Math.max(CONFIG.manualTruck.radius,...VEHICLES.map((v,i)=>S.vehiclesOwned[i]?vehRadius(i):0));
+   const vehMaxRate=Math.max(truckRate,...VEHICLES.map((v,i)=>S.vehiclesOwned[i]?vehRate(i):0));
+   if(raw.radius>it.radius&&raw.radius<=vehMaxR+1){
+    it.radius=Math.min(raw.radius,vehMaxR+1);
+    it.rate=Math.min(raw.rate||it.rate,vehMaxRate*1.25)}
    sweepArea(it.x,it.z,it.radius,it.rate,it.dt,it.shape,it.heading,(units)=>{
-    const acc=Math.min(units,Math.max(0,S.capacity-est.storage));
+    const acc=Math.min(units,Math.max(0,Math.max(S.capacity,...VEHICLES.map((v,i)=>S.vehiclesOwned[i]?vehHopperUnits(i):0))-est.storage));
     est.storage+=acc;return acc})}
   NET.guestEst.set(id,est);return}
  if(m.t==='buy'){
@@ -2148,7 +2736,8 @@ function handleGuestMessage(conn,m){
   toast(`🛒 ${r?r.name:'A guest'} bought an upgrade`);return}
  if(m.t==='sell'){
   const est=NET.guestEst.get(id)||{storage:0};
-  const sold=Math.max(0,Math.min(Math.floor(m.sold||0),S.capacity+2,Math.floor(est.storage)+10));
+  const sellCap=m.veh!==undefined&&S.vehiclesOwned[m.veh]?vehHopperUnits(m.veh)+10:S.capacity+2;
+  const sold=Math.max(0,Math.min(Math.floor(m.sold||0),sellCap,m.veh!==undefined?sellCap:Math.floor(est.storage)+10));
   if(sold<1)return;
   const mult=Math.min(CONFIG.combo.maxMult,Math.max(1,+m.mult||1));
   const avgV=Math.min(3,Math.max(.5,+m.avgV||1));
@@ -2170,6 +2759,15 @@ function handleGuestMessage(conn,m){
   coopSendAll({t:'state',state:sharedState(),gold:goldList()});
   coopEventToast(`✨ ${r?r.name:'A guest'} found golden dust! +${bonus} credits`);
   toast(`✨ ${r?r.name:'A guest'} found golden dust! +${bonus} credits`);return}
+ if(m.t==='place'){
+  if(!S.buildingTool){try{conn.send({t:'toast',msg:'🛠️ Host has no Building Tool yet'})}catch(e){}return}
+  const it=buildItem(m.type);if(!it)return;
+  const x=Math.max(-210,Math.min(210,+m.x||0)),z=Math.max(-210,Math.min(210,+m.z||0));
+  if(placeBuilding(m.type,x,z,+m.ry||0,true)){
+   coopEventToast(`🏗️ ${r?r.name:'A guest'} built ${it.name}`);
+   toast(`🏗️ ${r?r.name:'A guest'} built ${it.name}`)}
+  else try{conn.send({t:'toast',msg:'🏗️ Could not build there (credits/space/unique)'})}catch(e){}
+  return}
  if(m.t==='conveyor'){
   if(!S.conveyor)return;
   const units=Math.max(0,Math.min(+m.units||0,S.capacity+2));
@@ -2256,7 +2854,7 @@ function joinRoom(){
      const r=ensureRemote(p.id,p.name,p.color);applyRemotePos(r,p);
      r.x=r.tx;r.z=r.tz;r.yaw=r.tryaw}});
     camera.position.set(4,1.7,12);yaw=0;
-    manualTruck.position.set(9,0,9);manualTruck.rotation.y=-.6;driving=false;
+    manualTruck.position.set(9,0,9);manualTruck.rotation.y=-.6;driving=false;drivingVeh=-1;
     $('menu').hidden=true;S.started=true;
     if(!document.body.classList.contains('touch'))renderer.domElement.requestPointerLock();
     updateCoopBar();hud();
@@ -2308,7 +2906,15 @@ function restoreSolo(){
   stats:{playTime:0,dustSold:0,helperShips:0,goldFound:0},ended:false,valueSum:0,
   phase1:true,toolsOwned:[true,false,false,false,false,false],containers:[0,0,0,0,0,0],buildingTool:0,
   suit:{belt:0,lamp:0,grav:0,jet:0,nvg:0},gravOn:false,nvgOn:false,
-  matrix:{compactor:0,autopacker:0,wide:0,deep:0,long:0,surge:0,servo:0,leap:0,exo:0,rapid:0,tether:0,throwA:0,express:0,market:0,supplier:0,region:0,exchange:0}},b);
+  matrix:{compactor:0,autopacker:0,wide:0,deep:0,long:0,surge:0,servo:0,leap:0,exo:0,rapid:0,tether:0,throwA:0,express:0,market:0,supplier:0,region:0,exchange:0},
+  phase2:true,garage:0,vehiclesOwned:[false,false,false,false,false],
+  vehUp:Array.from({length:5},()=>({motors:0,hopper:0,turbo:0,cruise:0,suction:0,quick:0,flood:0})),
+  vehState:[null,null,null,null,null],activeVehicle:-1,buildings:[],batteryKwh:0,resources:{sand:0,stone:0}},b);
+ S.vehiclesOwned=Array.isArray(S.vehiclesOwned)?S.vehiclesOwned:[false,false,false,false,false];
+ if(!Array.isArray(S.vehUp)||S.vehUp.length!==5)S.vehUp=Array.from({length:5},()=>({motors:0,hopper:0,turbo:0,cruise:0,suction:0,quick:0,flood:0}));
+ if(!Array.isArray(S.vehState)||S.vehState.length!==5)S.vehState=[null,null,null,null,null];
+ if(!Array.isArray(S.buildings))S.buildings=[];
+ S.resources=Object.assign({sand:0,stone:0},S.resources||{});
  S.suit=Object.assign({belt:0,lamp:0,grav:0,jet:0,nvg:0},S.suit||{});
  S.matrix=Object.assign({compactor:0,autopacker:0,wide:0,deep:0,long:0,surge:0,servo:0,leap:0,exo:0,rapid:0,tether:0,throwA:0,express:0,market:0,supplier:0,region:0,exchange:0},S.matrix||{});
  if(!Array.isArray(S.toolsOwned))S.toolsOwned=[true,false,false,false,false,false];
@@ -2331,7 +2937,7 @@ function restoreSolo(){
  for(let i=0;i<CONFIG.gold.count+(S.goldLv||0);i++)spawnGold();
  if(S.truckPos){manualTruck.position.set(S.truckPos.x,0,S.truckPos.z);manualTruck.rotation.y=S.truckPos.ry||0}
  if(S.playerPos){camera.position.set(S.playerPos.x,1.7,S.playerPos.z);yaw=S.playerPos.yaw||0}
- driving=false;toolGroup.visible=true;manualSign.visible=true;
+ driving=false;drivingVeh=-1;cruiseOn=false;cancelPlacement();spawnVehicles();rebuildBuildings(true);toolGroup.visible=true;manualSign.visible=true;
  buildTool();hud()}
 function leaveCoop(hostLeft){
  if(NET.role==='solo')return;
@@ -2443,10 +3049,10 @@ function animate(){
   const targetFov=((keys.ShiftLeft||keys.ShiftRight)&&(f||s))||jetting?76.5:72; /* sprint FOV kick */
   if(Math.abs(camera.fov-targetFov)>.05){camera.fov+=(targetFov-camera.fov)*Math.min(1,rawDt*7);camera.updateProjectionMatrix()}}
  /* sweeping: point on ground in front */
- const active=!driving&&sweeping&&S.started&&$('shop').hidden&&S.storage<S.capacity;
+ const active=!driving&&!buildMode&&sweeping&&S.started&&$('shop').hidden&&$('buildMenu').hidden&&S.storage<S.capacity;
  $('cross').classList.toggle('sweeping',active);
  const aim=aimPoint();
- sweepRing.visible=S.started&&!driving&&$('shop').hidden;
+ sweepRing.visible=S.started&&!driving&&!buildMode&&$('shop').hidden;
  sweepRing.position.x=aim.x;sweepRing.position.z=aim.z;
  {const rr=effRadius();sweepRing.scale.set(rr,rr,1);
   sweepRing.material.opacity=active?.95:.35}
@@ -2462,10 +3068,25 @@ function animate(){
  }else{toolGroup.rotation.x=.5+Math.sin(time*1.6)*.03;toolGroup.position.x=.42}
  /* sell at depot */
  sellCooldown-=dt;
- const sellPos=driving?manualTruck.position:camera.position;
+ const sellPos=driving?driveMesh().position:camera.position;
  const nearDep=nearestDepot(sellPos.x,sellPos.z);
  const dd=Math.hypot(sellPos.x-nearDep.x,sellPos.z-nearDep.z);
  const sellR=(S.depotAuto?CONFIG.depot.autoCollectRadius:CONFIG.depot.sellRadius)+S.magnetLv*CONFIG.upgrades.magnet.per+S.matrix.tether*2+S.matrix.throwA*3;
+ /* Phase 2: vehicle hopper unload at depot (Quick Release = faster) */
+ if(driving&&drivingVeh>=0&&!VEHICLES[drivingVeh].transport&&dd<sellR+3){
+  const st=S.vehState[drivingVeh];
+  if(st&&st.hopper>=1){
+   const rate=900*(1+(S.vehUp[drivingVeh].quick||0)*.5);
+   const move=Math.min(st.hopper,rate*dt);
+   const avgV=st.hopper>0?(st.valueSum||st.hopper)/st.hopper:1;
+   if(NET.role==='guest'){coopSend({t:'sell',sold:Math.floor(move),mult:1,avgV,veh:drivingVeh})}
+   else{const pay=Math.round(move*CONFIG.saleValue*avgV*saleMult());
+    S.credits+=pay;S.stats.dustSold+=Math.floor(move);
+    if(Math.random()<dt*2)toast(`🧺 Unloading ${VEHICLES[drivingVeh].name} hopper… +${pay} credits`)}
+   st.hopper-=move;st.valueSum=Math.max(0,(st.valueSum||0)-move*avgV);
+   if(st.hopper<1){st.hopper=0;st.valueSum=0;S.ships++;launchRocket(nearDep);
+    toast(`🚀 ${VEHICLES[drivingVeh].name} hopper empty — shipment launched!`);save()}
+   hud()}}
  if(NET.role==='guest'&&dd<sellR&&S.storage>=1&&sellCooldown<=0){
   const sold=Math.floor(S.storage),avgV=S.storage>0?(S.valueSum||S.storage)/S.storage:1;
   coopSend({t:'sell',sold,mult:S.bankedMult,avgV});
@@ -2479,8 +3100,9 @@ function animate(){
   toast(`🚀 Shipment launched: ${sold} dust → +${pay} credits${mult>1.05?' (banked combo x'+mult.toFixed(1)+'!)':''}`);blip(740,.15,'triangle',.07);setTimeout(()=>blip(990,.18,'triangle',.07),110);
   puff(depot.position.x,depot.position.z,26);
  }
- if(NET.role==='guest')coopHelperLerp(dt);else updateHelpers(dt,time);updateManualTruck(dt);coopTick(dt,time);designTick(dt,time);endingTick(rawDt,time);audioTick(active);gamepadTick(dt);minimapTick(dt);rocketTick(dt,time);
+ if(NET.role==='guest')coopHelperLerp(dt);else updateHelpers(dt,time);updateManualTruck(dt);automationTick(dt,time);coopTick(dt,time);designTick(dt,time);endingTick(rawDt,time);audioTick(active);gamepadTick(dt);minimapTick(dt);rocketTick(dt,time);
  window.__truckPos={x:manualTruck.position.x,z:manualTruck.position.z,ry:manualTruck.rotation.y};
+ vehMeshes.forEach((m,i)=>{if(m&&S.vehState[i]){S.vehState[i].x=m.position.x;S.vehState[i].z=m.position.z;S.vehState[i].ry=m.rotation.y}});
  window.__playerPos={x:camera.position.x,z:camera.position.z,yaw};S.stats.playTime+=dt;
  ring.material.color.setHex(S.storage>=S.capacity?0x57c7ff:0xffb02e);
  beacon.material.color.setHex(Math.sin(time*4)>0?0x57c7ff:0x1c4d66);
@@ -2502,5 +3124,5 @@ function animate(){
  renderer.render(scene,camera);
 }
 hud();applySettings();animate();
-if(S.credits>0||S.tool>0)toast('Welcome back, sweeper. Progress restored. [motm-v2] [motm-coop] [motm-realistic] [motm-menu-redesign] [motm-spacious-ending] [motm-phase1-upgrades]');
+if(S.credits>0||S.tool>0)toast('Welcome back, sweeper. Progress restored. [motm-v2] [motm-coop] [motm-realistic] [motm-menu-redesign] [motm-spacious-ending] [motm-phase1-upgrades] [motm-phase2-garage-build]');
 </script></body></html>
