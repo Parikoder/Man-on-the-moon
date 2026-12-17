@@ -55,6 +55,8 @@ button:focus-visible{outline:3px solid var(--accent2);outline-offset:3px}
 </div>
 <div class="hud" id="cross"></div>
 <div class="hud card" id="toast"></div>
+<div class="hud card" id="quest" style="left:18px;bottom:22px;font-size:14px;max-width:300px"></div>
+<div class="hud" id="combo" style="right:22px;top:34%;font-size:30px;font-weight:800;color:var(--accent);opacity:0;transition:opacity .25s"></div>
 <div class="hud" id="bottom">
   <div id="toolname">🧹 <span>Toothbrush</span> · storage 0 / 20</div>
   <div class="bar"><i id="fill"></i></div>
@@ -85,14 +87,14 @@ import * as THREE from 'three';
 /* ---------- state ---------- */
 const TOOLS=[
  {name:'Toothbrush',icon:'🪥',radius:1.9,rate:9,cost:0},
- {name:'Hand brush',icon:'🧹',radius:2.7,rate:16,cost:60},
+ {name:'Hand brush',icon:'🧹',radius:2.7,rate:16,cost:40},
  {name:'Push broom',icon:'🧹',radius:3.9,rate:27,cost:220},
  {name:'Dust vacuum',icon:'🌀',radius:5.2,rate:45,cost:650},
  {name:'Lunar sweeper',icon:'🚜',radius:7.2,rate:78,cost:1800},
  {name:'Orbital scrubber',icon:'🛰️',radius:9.5,rate:135,cost:5000},
  {name:'Push sweeper machine',icon:'🚜',radius:12,rate:210,cost:12000},
 ];
-const S={credits:0,storage:0,capacity:20,tool:0,speed:7,ships:0,cleanedPx:0,started:false,drones:0,robots:0,truck:0};
+const S={credits:0,storage:0,capacity:30,tool:0,speed:7,ships:0,cleanedPx:0,started:false,drones:0,robots:0,truck:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem('motm-save')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('motm-save',JSON.stringify({credits:S.credits,capacity:S.capacity,tool:S.tool,speed:S.speed,ships:S.ships,drones:S.drones,robots:S.robots,truck:S.truck}))}catch(e){}};
 const $=id=>document.getElementById(id);
@@ -324,7 +326,7 @@ const UPGRADES=[
   cost:()=>TOOLS[S.tool+1]?TOOLS[S.tool+1].cost:null,
   buy:()=>{S.tool++;buildTool();toast(`New tool: ${TOOLS[S.tool].name}`)}},
  {id:'cap',name:()=>'🎒 Bigger storage',desc:()=>`Carry ${S.capacity} → ${S.capacity+25} dust per trip`,
-  cost:()=>40+Math.floor((S.capacity-20)/25)*55,buy:()=>{S.capacity+=25;toast('Storage upgraded')}},
+  cost:()=>40+Math.floor((S.capacity-30)/25)*55,buy:()=>{S.capacity+=25;toast('Storage upgraded')}},
  {id:'speed',name:()=>'🥾 Moon boots',desc:()=>`Move faster across the surface`,
   cost:()=>S.speed>=13?null:70+Math.floor((S.speed-7)*90),buy:()=>{S.speed+=1.2;toast('Moon boots fitted')}},
 ,{id:'drone',name:()=>'🛸 Sweeping drone ('+S.drones+'/5)',desc:()=>'Flies around sweeping dust on its own',
@@ -522,6 +524,56 @@ function updateManualTruck(dt){
  camera.lookAt(manualTruck.position.x,1.6,manualTruck.position.z);
 }
 
+
+/* ---------- game-design systems: combo, golden dust, milestones, quests, sound ---------- */
+let combo=0,comboTimer=0,milestone=0;
+const MILESTONES=[[.5,50],[1,100],[2,200],[4,400],[7,700],[12,1200],[20,2000],[35,3500],[55,6000],[80,10000]];
+let audioCtx=null;
+function blip(freq=660,dur=.09,type='sine',gain=.05){try{
+ audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+ const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+ o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(gain,audioCtx.currentTime);
+ g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+dur);
+ o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur)}catch(e){}}
+/* golden dust patches: variable reward */
+const goldSpots=[];
+function spawnGold(){const a=Math.random()*Math.PI*2,r=14+Math.random()*70;
+ const x=Math.cos(a)*r,z=Math.sin(a)*r;
+ const m=new THREE.Mesh(new THREE.CircleGeometry(2.6,26),
+  new THREE.MeshBasicMaterial({color:0xffcf4d,transparent:true,opacity:.75,depthWrite:false}));
+ m.rotation.x=-Math.PI/2;m.position.set(x,.05,z);scene.add(m);
+ const sparkle=new THREE.PointLight(0xffcf4d,9,12,1.8);sparkle.position.set(x,1.2,z);scene.add(sparkle);
+ goldSpots.push({x,z,m,sparkle,pulse:Math.random()*7})}
+for(let i=0;i<6;i++)spawnGold();
+function questText(){
+ if(S.ships===0)return '🎯 Quest: fill storage, sell at the depot';
+ if(S.tool===0)return '🎯 Quest: earn 40 credits, buy the Hand brush (B)';
+ if(!S.drones)return '🎯 Quest: save 400 for your first drone';
+ if(!S.robots)return '🎯 Quest: hire an astronaut crewmate (900)';
+ if(!S.truck)return '🎯 Quest: buy the automatic sweep truck (2,500)';
+ if(S.tool<TOOLS.length-1)return '🎯 Quest: upgrade to the '+TOOLS[S.tool+1].name;
+ return '🏆 Quest: clean the whole Moon, legend'}
+function designTick(dt,time){
+ comboTimer-=dt;if(comboTimer<=0&&combo>0){combo=0;$('combo').style.opacity=0}
+ for(const g of goldSpots){g.m.material.opacity=.55+Math.sin(time*3+g.pulse)*.25;
+  const s=1+Math.sin(time*3+g.pulse)*.07;g.m.scale.set(s,s,1)}
+ const pct=S.cleanedPx/totalPx*100;
+ if(milestone<MILESTONES.length&&pct>=MILESTONES[milestone][0]){
+  const bonus=MILESTONES[milestone][1];S.credits+=bonus;
+  toast(`🏅 ${MILESTONES[milestone][0]}% of the Moon cleaned! Department bonus +${bonus} credits`);
+  blip(880,.16,'triangle',.07);setTimeout(()=>blip(1320,.2,'triangle',.07),120);
+  milestone++;save();hud()}
+ $('quest').textContent=questText();
+}
+function checkGold(x,z){
+ for(let i=goldSpots.length-1;i>=0;i--){const g=goldSpots[i];
+  if(Math.hypot(x-g.x,z-g.z)<3.2){
+   const bonus=25+Math.floor(Math.random()*55);
+   S.credits+=bonus;scene.remove(g.m);scene.remove(g.sparkle);goldSpots.splice(i,1);
+   toast(`✨ Golden dust! +${bonus} credits`);blip(1180,.14,'triangle',.08);
+   puff(g.x,g.z,22);spawnGold();save();hud();return}}
+}
+
 /* ---------- gameplay ---------- */
 const clock=new THREE.Clock();let sellCooldown=0,bobT=0;
 function sweepAt(x,z,dt){
@@ -557,19 +609,22 @@ function animate(){
  $('cross').classList.toggle('sweeping',active);
  if(active){const reach=3.4;
   const gx=camera.position.x-Math.sin(yaw)*reach,gz=camera.position.z-Math.cos(yaw)*reach;
-  sweepAt(gx,gz,dt);hud();sweepRing.visible=true;sweepRing.position.x=gx;sweepRing.position.z=gz;const rr=TOOLS[S.tool].radius;sweepRing.scale.set(rr,rr,1);
+  const gained=sweepAt(gx,gz,dt);hud();checkGold(gx,gz);
+  if(gained>0){combo+=dt*7;comboTimer=1.6;
+   if(combo>=10){$('combo').textContent='🔥 x'+Math.min(5,1+Math.floor(combo/18))+' combo';$('combo').style.opacity=1}
+   if(Math.random()<dt*3)blip(420+Math.min(combo*6,420),.05,'sine',.018)}sweepRing.visible=true;sweepRing.position.x=gx;sweepRing.position.z=gz;const rr=TOOLS[S.tool].radius;sweepRing.scale.set(rr,rr,1);
   toolGroup.rotation.x=.5+Math.sin(time*14)*.16;toolGroup.position.x=.42+Math.sin(time*14)*.05;
  }else{sweepRing.visible=false;toolGroup.rotation.x=.5+Math.sin(time*1.6)*.03;toolGroup.position.x=.42}
  /* sell at depot */
  sellCooldown-=dt;
  const dd=Math.hypot(camera.position.x-depot.position.x,camera.position.z-depot.position.z);
  if(dd<4.4&&S.storage>=1&&sellCooldown<=0){
-  const sold=Math.floor(S.storage),pay=sold*2;
+  const sold=Math.floor(S.storage),mult=Math.min(5,1+Math.floor(combo/18)),pay=sold*2*mult;
   S.credits+=pay;S.storage-=sold;S.ships++;sellCooldown=1.2;save();hud();
-  toast(`🚀 Shipment launched: ${sold} dust → +${pay} credits`);
+  toast(`🚀 Shipment launched: ${sold} dust → +${pay} credits${mult>1?' (combo x'+mult+'!)':''}`);blip(740,.15,'triangle',.07);setTimeout(()=>blip(990,.18,'triangle',.07),110);
   puff(depot.position.x,depot.position.z,26);
  }
- updateHelpers(dt,time);updateManualTruck(dt);
+ updateHelpers(dt,time);updateManualTruck(dt);designTick(dt,time);
  ring.material.color.setHex(S.storage>=S.capacity?0x57c7ff:0xffb02e);
  beacon.material.color.setHex(Math.sin(time*4)>0?0x57c7ff:0x1c4d66);
  beam.rotation.y=time*.4;flag.rotation.y=Math.sin(time*2.2)*.35;
