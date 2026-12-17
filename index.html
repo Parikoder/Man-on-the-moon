@@ -6,6 +6,7 @@
 :root{--ink:#0b0e14;--paper:#f4f1e8;--accent:#ffb02e;--accent2:#57c7ff;--panel:rgba(13,17,26,.72);--line:rgba(244,241,232,.16);--ease:cubic-bezier(.22,1,.36,1)}
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--paper);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif}
 #game{position:fixed;inset:0}canvas{display:block}
+#vignette{position:fixed;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.5) 100%)}
 .hud{position:fixed;z-index:5;pointer-events:none}
 #top{top:18px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 18px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
@@ -46,7 +47,7 @@ button:focus-visible{outline:3px solid var(--accent2);outline-offset:3px}
 #closeShop{background:transparent;color:var(--paper);border:1px solid var(--line);width:100%;margin-top:6px}
 @media(max-width:640px){#credits{font-size:26px}#stats{display:none}.sheet{padding:32px 22px}}
 </style></head><body>
-<div id="game"></div>
+<div id="game"></div><div id="vignette"></div>
 
 <div class="hud" id="top">
   <div class="card"><div id="title">Man on the Moon</div><div id="credits">0 <small>credits</small></div></div>
@@ -98,8 +99,14 @@ const $=id=>document.getElementById(id);
 /* ---------- scene ---------- */
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.shadowMap.enabled=true;$('game').appendChild(renderer.domElement);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;renderer.outputColorSpace=THREE.SRGBColorSpace;$('game').appendChild(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x05070c);scene.fog=new THREE.Fog(0x05070c,60,240);
+{const skyGeo=new THREE.SphereGeometry(480,32,18);
+ const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,
+  uniforms:{top:{value:new THREE.Color(0x02040a)},mid:{value:new THREE.Color(0x0a1626)},bot:{value:new THREE.Color(0x1b2432)}},
+  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform vec3 top;uniform vec3 mid;uniform vec3 bot;varying vec3 vP;void main(){float h=normalize(vP).y;vec3 c=h>0.18?mix(mid,top,smoothstep(0.18,0.65,h)):mix(bot,mid,smoothstep(-0.08,0.18,h));gl_FragColor=vec4(c,1.);}'});
+ scene.add(new THREE.Mesh(skyGeo,skyMat));}
 const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,600);
 camera.position.set(0,1.7,14);
 scene.add(new THREE.HemisphereLight(0xbdd7ff,0x3a3f4a,.95));
@@ -108,7 +115,15 @@ sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-70;sun.shadow.camera.r
 
 /* stars + Earth */
 {const g=new THREE.BufferGeometry(),p=[];for(let i=0;i<1600;i++){const a=Math.random()*Math.PI*2,e=Math.random()*Math.PI*.48,r=420;p.push(Math.cos(a)*Math.cos(e)*r,Math.sin(e)*r+4,Math.sin(a)*Math.cos(e)*r)}g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false})));}
-const earth=new THREE.Mesh(new THREE.SphereGeometry(16,32,32),new THREE.MeshStandardMaterial({color:0x2f6fd6,emissive:0x123a75,emissiveIntensity:.7,roughness:.6}));
+{const ec=document.createElement('canvas');ec.width=512;ec.height=256;const eg=ec.getContext('2d');
+ const grad=eg.createLinearGradient(0,0,0,256);grad.addColorStop(0,'#7db8e8');grad.addColorStop(.5,'#2f6fd6');grad.addColorStop(1,'#7db8e8');
+ eg.fillStyle=grad;eg.fillRect(0,0,512,256);
+ eg.fillStyle='#3d8a4f';for(let i=0;i<26;i++){const x=Math.random()*512,y=40+Math.random()*176;
+  for(let j=0;j<9;j++){eg.beginPath();eg.ellipse(x+(Math.random()-.5)*70,y+(Math.random()-.5)*36,14+Math.random()*30,8+Math.random()*16,Math.random()*3,0,7);eg.fill()}}
+ eg.fillStyle='rgba(255,255,255,.75)';for(let i=0;i<70;i++){eg.beginPath();eg.ellipse(Math.random()*512,Math.random()*256,18+Math.random()*44,4+Math.random()*8,0,0,7);eg.fill()}
+ eg.fillStyle='rgba(255,255,255,.95)';eg.fillRect(0,0,512,16);eg.fillRect(0,238,512,18);
+ window.__earthTex=new THREE.CanvasTexture(ec);}
+const earth=new THREE.Mesh(new THREE.SphereGeometry(16,48,48),new THREE.MeshStandardMaterial({map:window.__earthTex,emissive:0x0d2c5c,emissiveIntensity:.45,roughness:.55}));
 earth.position.set(-120,86,-260);scene.add(earth);
 const earthGlow=new THREE.Mesh(new THREE.SphereGeometry(17.4,32,32),new THREE.MeshBasicMaterial({color:0x57c7ff,transparent:true,opacity:.14}));
 earthGlow.position.copy(earth.position);scene.add(earthGlow);
@@ -123,10 +138,10 @@ for(let i=0;i<70;i++){const x=Math.random()*TEX,y=Math.random()*TEX,r=8+Math.ran
 const dustC=document.createElement('canvas');dustC.width=dustC.height=TEX;const ux=dustC.getContext('2d');
 ux.fillStyle='rgba(52,50,46,.92)';ux.fillRect(0,0,TEX,TEX);
 for(let i=0;i<30000;i++){const g=52+Math.random()*46|0;ux.fillStyle=`rgba(${g+14},${g+8},${g},.8)`;ux.fillRect(Math.random()*TEX,Math.random()*TEX,2.6,2.6)}
-const groundTex=new THREE.CanvasTexture(dc);
-const ground=new THREE.Mesh(new THREE.CircleGeometry(WORLD/2,64),new THREE.MeshStandardMaterial({map:groundTex,roughness:1}));
+const groundTex=new THREE.CanvasTexture(dc);groundTex.anisotropy=renderer.capabilities.getMaxAnisotropy();groundTex.colorSpace=THREE.SRGBColorSpace;
+const ground=new THREE.Mesh(new THREE.CircleGeometry(WORLD/2,64),new THREE.MeshStandardMaterial({map:groundTex,bumpMap:groundTex,bumpScale:.6,roughness:1}));
 ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
-const dustTex=new THREE.CanvasTexture(dustC);
+const dustTex=new THREE.CanvasTexture(dustC);dustTex.anisotropy=renderer.capabilities.getMaxAnisotropy();dustTex.colorSpace=THREE.SRGBColorSpace;
 const dust=new THREE.Mesh(new THREE.CircleGeometry(WORLD/2,64),new THREE.MeshStandardMaterial({map:dustTex,transparent:true,roughness:1,depthWrite:false}));
 dust.rotation.x=-Math.PI/2;dust.position.y=.02;dust.receiveShadow=true;scene.add(dust);
 const totalPx=TEX*TEX;
@@ -135,7 +150,7 @@ const toPx=(x,z)=>[ (x/WORLD+.5)*TEX, (z/WORLD+.5)*TEX ];
 /* rocks + hills */
 const rockMat=new THREE.MeshStandardMaterial({color:0x777c85,roughness:1,flatShading:true});
 for(let i=0;i<90;i++){const a=Math.random()*Math.PI*2,r=18+Math.random()*86,s=.4+Math.random()*2.2;
- const rock=new THREE.Mesh(new THREE.IcosahedronGeometry(s,0),rockMat);
+ const rock=new THREE.Mesh(new THREE.IcosahedronGeometry(s,0),new THREE.MeshStandardMaterial({color:new THREE.Color().setHSL(.6,.05,.42+Math.random()*.2),roughness:1,flatShading:true}));
  rock.position.set(Math.cos(a)*r,s*.35,Math.sin(a)*r);rock.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3);
  rock.castShadow=rock.receiveShadow=true;scene.add(rock)}
 for(let i=0;i<14;i++){const a=i/14*Math.PI*2+Math.random()*.3;
@@ -152,6 +167,13 @@ const hut=new THREE.Mesh(new THREE.BoxGeometry(4.6,2.6,3.4),new THREE.MeshStanda
 hut.position.set(0,1.5,-4.6);hut.castShadow=true;depot.add(hut);
 const hutRoof=new THREE.Mesh(new THREE.CylinderGeometry(2.4,2.4,4.8,20,1,false,0,Math.PI),new THREE.MeshStandardMaterial({color:0xb8432f,roughness:.6,side:THREE.DoubleSide}));
 hutRoof.rotation.z=Math.PI/2;hutRoof.rotation.y=Math.PI/2;hutRoof.position.set(0,2.8,-4.6);depot.add(hutRoof);
+{const winMat=new THREE.MeshBasicMaterial({color:0xffd98a});
+ [-1.3,0,1.3].forEach(x=>{const w=new THREE.Mesh(new THREE.PlaneGeometry(.85,.7),winMat);w.position.set(x,1.6,-2.88);depot.add(w)});
+ const ant=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,2.4),new THREE.MeshStandardMaterial({color:0xcccccc}));
+ ant.position.set(1.9,4,-4.6);depot.add(ant);
+ const dish=new THREE.Mesh(new THREE.SphereGeometry(.75,20,12,0,Math.PI*2,0,Math.PI/3),new THREE.MeshStandardMaterial({color:0xe8e2d2,side:THREE.DoubleSide,roughness:.4}));
+ dish.position.set(-1.9,3.6,-4.6);dish.rotation.x=-.9;depot.add(dish);
+ const lamp=new THREE.PointLight(0xffc46b,26,26,1.8);lamp.position.set(0,3.4,-2);depot.add(lamp);}
 const beacon=new THREE.Mesh(new THREE.SphereGeometry(.22,14,14),new THREE.MeshBasicMaterial({color:0x57c7ff}));
 beacon.position.set(0,4.1,-4.6);depot.add(beacon);
 const beam=new THREE.Mesh(new THREE.CylinderGeometry(.5,1.6,26,20,1,true),new THREE.MeshBasicMaterial({color:0xffb02e,transparent:true,opacity:.13,side:THREE.DoubleSide,depthWrite:false}));
