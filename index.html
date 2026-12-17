@@ -56,7 +56,7 @@ button:disabled{background:var(--disabled-bg);color:var(--disabled-ink);box-shad
 .ghost:hover{background:var(--card-hover);opacity:1}
 .danger{background:transparent;color:var(--danger);border:1px solid var(--danger-line);box-shadow:none;width:100%}
 /* overlays: translucent material over the live scene */
-.overlay{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:16px;background:radial-gradient(ellipse at 78% 12%,var(--card-hover),transparent 52%),var(--scrim);backdrop-filter:blur(10px) saturate(140%);-webkit-backdrop-filter:blur(10px) saturate(140%);overflow-y:auto}
+.overlay{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:radial-gradient(ellipse at 78% 12%,var(--card-hover),transparent 52%),var(--scrim);backdrop-filter:blur(10px) saturate(140%);-webkit-backdrop-filter:blur(10px) saturate(140%);overflow-y:auto}
 .overlay[hidden]{display:none}
 .sheet{position:relative;width:min(920px,100%);max-height:calc(100vh - 32px);overflow-y:auto;overflow-x:clip;padding:40px;border-radius:28px;background:linear-gradient(165deg,var(--sheet-a),var(--sheet-b));border:1px solid var(--line-strong);box-shadow:0 40px 100px var(--shadow),inset 0 1px 0 var(--edge);animation:sheet-in .55s var(--spring)}
 @keyframes sheet-in{from{opacity:0;transform:translateY(20px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
@@ -177,7 +177,7 @@ body.touch #touchUI{display:block}
 <div class="hud" id="bottom">
   <div id="toolname"><span>Toothbrush</span>, storage 0 / 30</div>
   <div class="bar"><i id="fill"></i></div>
-  <div id="hint">Hold mouse to sweep, walk to the glowing depot to sell, press B for upgrades</div>
+  <button id="hudShop" class="ghost" style="pointer-events:auto;padding:10px 22px;min-height:44px;margin-top:10px">Upgrades (B)</button><div id="hint">Hold mouse to sweep, walk to the glowing depot to sell, press B for upgrades</div>
 </div>
 
 <div class="overlay" id="menu">
@@ -456,8 +456,8 @@ earthAtmo.position.copy(earth.position);scene.add(earthAtmo);
 /* ---------- dusty ground (canvas texture you erase) ---------- */
 const WORLD=440,TEX=2048;
 const dc=document.createElement('canvas');dc.width=dc.height=TEX;const dx=dc.getContext('2d');
-dx.fillStyle='#878c95';dx.fillRect(0,0,TEX,TEX); /* swept = darker compacted regolith */
-for(let i=0;i<42000;i++){const g=105+Math.random()*75|0;dx.fillStyle=`rgb(${g},${g+2},${g+7})`;dx.fillRect(Math.random()*TEX,Math.random()*TEX,2.4,2.4)}
+dx.fillStyle='#565b66';dx.fillRect(0,0,TEX,TEX); /* swept = darker compacted regolith */
+for(let i=0;i<42000;i++){const g=62+Math.random()*52|0;dx.fillStyle=`rgb(${g},${g+3},${g+10})`;dx.fillRect(Math.random()*TEX,Math.random()*TEX,2.4,2.4)}
 for(let i=0;i<70;i++){const x=Math.random()*TEX,y=Math.random()*TEX,r=8+Math.random()*30;const gr=dx.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(70,72,80,.55)');gr.addColorStop(.8,'rgba(105,108,115,.25)');gr.addColorStop(1,'rgba(105,108,115,0)');dx.fillStyle=gr;dx.beginPath();dx.arc(x,y,r,0,7);dx.fill()}
 for(let i=0;i<2600;i++){const x=Math.random()*TEX,y=Math.random()*TEX,r=1.5+Math.random()*4;
  dx.fillStyle='rgba(140,144,160,.5)';dx.beginPath();dx.ellipse(x,y,r,r*.62,Math.random()*3,0,7);dx.fill();
@@ -466,8 +466,8 @@ dx.strokeStyle='rgba(214,168,74,.4)';dx.lineWidth=3;
 [-.28,0,.28].forEach(f=>{dx.beginPath();dx.moveTo(TEX*(.5+f),0);dx.lineTo(TEX*(.5+f),TEX);dx.stroke()});
 /* dust layer on top: darker, erased by sweeping */
 const dustC=document.createElement('canvas');dustC.width=dustC.height=TEX;const ux=dustC.getContext('2d');
-ux.fillStyle='rgba(183,186,192,.92)';ux.fillRect(0,0,TEX,TEX); /* fine pale-grey dust layer */
-for(let i=0;i<46000;i++){const g=150+Math.random()*62|0;ux.fillStyle=`rgba(${g},${g+2},${g+8},.85)`;ux.fillRect(Math.random()*TEX,Math.random()*TEX,2.6,2.6)}
+ux.fillStyle='rgba(216,204,178,.96)';ux.fillRect(0,0,TEX,TEX); /* fine pale-grey dust layer */
+for(let i=0;i<46000;i++){const g=178+Math.random()*58|0;ux.fillStyle=`rgba(${g},${g-12},${g-38},.9)`;ux.fillRect(Math.random()*TEX,Math.random()*TEX,2.6,2.6)}
 const groundTex=new THREE.CanvasTexture(dc);groundTex.anisotropy=renderer.capabilities.getMaxAnisotropy();groundTex.colorSpace=THREE.SRGBColorSpace;
 const _gN=TEXS.regolithN.clone();_gN.needsUpdate=true;_gN.repeat.set(90,90);
 const _gR=TEXS.regolithR.clone();_gR.needsUpdate=true;_gR.repeat.set(90,90);
@@ -506,7 +506,7 @@ if(S.dustGrid)loadGrid(S.dustGrid);
 /* repaint the visual dust canvas from the grid (after load / NG+) */
 function repaintDust(){ux.clearRect(0,0,TEX,TEX);const px=TEX/GRID;
  for(let gy=0;gy<GRID;gy++)for(let gx=0;gx<GRID;gx++){const v=dustGrid[gy*GRID+gx];
-  if(v<=0.01)continue;ux.fillStyle=`rgba(183,186,192,${(.88*v).toFixed(3)})`;
+  if(v<=0.01)continue;ux.fillStyle=`rgba(216,204,178,${(.95*v).toFixed(3)})`;
   ux.fillRect(gx*px,gy*px,px+1,px+1)}
  dustDirty=true}
 if(S.dustGrid)repaintDust();
@@ -848,7 +848,7 @@ const UPGRADES=[
   cost:()=>CONFIG.storage.baseCost+Math.floor((S.capacity-CONFIG.storage.start)/CONFIG.storage.step)*CONFIG.storage.costStep,buy:()=>{S.capacity+=CONFIG.storage.step;toast('Storage upgraded')}},
  {id:'speed',name:()=>'🥾 Moon boots',desc:()=>`Speed ${S.speed.toFixed(1)} → ${(S.speed+CONFIG.boots.step).toFixed(1)} m/s`,
   cost:()=>S.speed>=CONFIG.boots.maxSpeed?null:CONFIG.boots.baseCost+Math.floor((S.speed-7)/CONFIG.boots.step)*CONFIG.boots.costStep,buy:()=>{S.speed+=CONFIG.boots.step;toast('Moon boots fitted')}},
-,{id:'drone',name:()=>'🛸 Sweeping drone ('+S.drones+'/5)',desc:()=>`Radius ${CONFIG.helper.drone.radius}m · ${CONFIG.helper.drone.rate} dust/s · own ${CONFIG.helper.drone.capacity} storage, sells itself`,
+ {id:'drone',name:()=>'🛸 Sweeping drone ('+S.drones+'/5)',desc:()=>`Radius ${CONFIG.helper.drone.radius}m · ${CONFIG.helper.drone.rate} dust/s · own ${CONFIG.helper.drone.capacity} storage, sells itself`,
   cost:()=>S.drones>=CONFIG.helper.drone.max?null:CONFIG.helper.drone.cost+S.drones*CONFIG.helper.drone.costStep,buy:()=>{S.drones++;spawnHelpers();toast('Drone deployed')}},
  {id:'robot',name:()=>'🧑‍🚀 Astronaut crew ('+S.robots+'/4)',desc:()=>`Radius ${CONFIG.helper.robot.radius}m · ${CONFIG.helper.robot.rate} dust/s · own ${CONFIG.helper.robot.capacity} storage, sells itself`,
   cost:()=>S.robots>=CONFIG.helper.robot.max?null:CONFIG.helper.robot.cost+S.robots*CONFIG.helper.robot.costStep,buy:()=>{S.robots++;spawnHelpers();toast('Crewmate joined!')}},
@@ -899,10 +899,14 @@ function renderShop(){$('shopCredits').textContent=Math.floor(S.credits);
   const fresh=document.querySelector(`[data-card="${b.dataset.i}"]`);
   if(fresh){fresh.classList.remove('bought');void fresh.offsetWidth;fresh.classList.add('bought')}
   else if(cardEl)cardEl.classList.add('bought')})}
-function toggleShop(){if(paused)return;const sh=$('shop');
- if(sh.hidden){renderShop();sh.hidden=false;document.exitPointerLock&&document.exitPointerLock()}
- else{sh.hidden=true;if(S.started)renderer.domElement.requestPointerLock()}}
+function toggleShop(){const sh=$('shop');
+ if(sh.hidden){try{renderShop()}catch(err){console.error(err)}
+  sh.hidden=false;sh.style.display='grid';
+  if(document.exitPointerLock)document.exitPointerLock()}
+ else{sh.hidden=true;sh.style.display='';
+  if(S.started&&!document.body.classList.contains('touch'))renderer.domElement.requestPointerLock()}}
 $('closeShop').onclick=toggleShop;
+if($('hudShop'))$('hudShop').onclick=()=>{if(S.started)toggleShop()};
 
 
 /* ---------- autonomous helpers: drones, robots, truck ---------- */
