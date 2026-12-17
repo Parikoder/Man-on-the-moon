@@ -202,11 +202,11 @@ addEventListener('keydown',e=>{keys[e.code]=true;
  if(e.code==='KeyB')toggleShop();
  if(e.code==='Space')sweeping=true});
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space')sweeping=false});
-addEventListener('mousedown',e=>{if(locked)sweeping=true});
+addEventListener('mousedown',e=>{if(S.started&&$('shop').hidden)sweeping=true});
 addEventListener('mouseup',()=>sweeping=false);
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;
- if(!locked&&S.started&&$('shop').hidden)$('menu').hidden=false});
-addEventListener('mousemove',e=>{if(!locked)return;
+ /* pointer lock is optional: drag-look fallback keeps playing */});
+addEventListener('mousemove',e=>{if(!locked&&!S.started)return;if(!locked&&$('shop').hidden===false)return;
  yaw-=e.movementX*.0021;pitch=Math.max(-1.25,Math.min(1.25,pitch-e.movementY*.0021))});
 $('play').onclick=()=>{$('menu').hidden=true;S.started=true;renderer.domElement.requestPointerLock()};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
@@ -268,7 +268,7 @@ function animate(){
  /* movement */
  const sp=S.speed*(keys.ShiftLeft||keys.ShiftRight?1.65:1);
  const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
- if(locked&&(f||s)){const sin=Math.sin(yaw),cos=Math.cos(yaw);
+ if(S.started&&$('shop').hidden&&(f||s)){const sin=Math.sin(yaw),cos=Math.cos(yaw);
   camera.position.x+=(-sin*f+cos*s)*sp*dt/Math.max(1,Math.hypot(f,s));
   camera.position.z+=(-cos*f-sin*s)*sp*dt/Math.max(1,Math.hypot(f,s));
   const d=Math.hypot(camera.position.x,camera.position.z);
@@ -277,7 +277,7 @@ function animate(){
  camera.position.y=1.7+Math.sin(bobT)*.045;
  camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
  /* sweeping: point on ground in front */
- const active=sweeping&&locked&&S.storage<S.capacity;
+ const active=sweeping&&S.started&&$('shop').hidden&&S.storage<S.capacity;
  $('cross').classList.toggle('sweeping',active);
  if(active){const reach=2.6;
   const gx=camera.position.x-Math.sin(yaw)*reach,gz=camera.position.z-Math.cos(yaw)*reach;
