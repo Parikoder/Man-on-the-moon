@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Man on the Moon: sweep the Moon clean</title>
+<script>document.documentElement.classList.add("js")</script>
 <meta name="description" content="A free browser game: you were sent to clean the Moon with a toothbrush. Sweep dust, sell it, upgrade your tools.">
 <style>
 /* Hallmark · genre: atmospheric · theme: custom lunar mission-control · signature: translucent sheet over the live Moon, Earth motif, safety-orange signal */
@@ -118,6 +119,22 @@ button:disabled{background:var(--disabled-bg);color:var(--disabled-ink);box-shad
 .item.bought{animation:buy-pop .45s var(--spring)}
 @keyframes buy-pop{0%{transform:scale(.97)}55%{transform:scale(1.025)}100%{transform:scale(1)}}
 #closeShop{width:100%;margin-top:4px}
+#shop .sheet{padding-top:0}
+.shop-head{position:sticky;top:0;z-index:3;padding:32px 0 12px;background:linear-gradient(180deg,var(--sheet-a) 78%,transparent)}
+.shop-toolbar{position:sticky;top:104px;z-index:2;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 0 16px;background:linear-gradient(180deg,var(--sheet-a) 82%,transparent)}
+.shop-tabs{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 auto;min-width:0}
+.shop-tab{padding:12px 16px;min-height:44px;font-size:14px;background:var(--card);color:var(--paper-dim);border:1px solid var(--line);box-shadow:none}
+.shop-tab[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+#shopSearch{flex:0 1 220px;min-width:0;min-height:44px;background:var(--field);border:1px solid var(--line);border-radius:999px;color:var(--paper);padding:12px 16px;font-family:var(--font);font-size:15px}
+#shopSearch::placeholder{color:var(--regolith)}
+.shop-cat h3{position:sticky;top:172px;z-index:1;padding:8px 0;background:linear-gradient(180deg,var(--sheet-a) 80%,transparent)}
+.stat-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.stat-chip{font-size:12px;line-height:1.35;padding:4px 8px;border:1px solid var(--line);border-radius:999px;background:var(--field);color:var(--paper-dim);font-variant-numeric:tabular-nums}
+.item.cant button{cursor:not-allowed}
+.item .need{font-size:12px;color:var(--danger)}
+.item{animation:item-in .45s var(--spring) both}
+@keyframes item-in{from{transform:translateY(10px)}to{transform:translateY(0)}}
+.shop-empty{padding:28px 0;color:var(--paper-dim);font-size:15px;text-align:center}
 /* pause and ending keep their structure, same material */
 #pause .sheet,#ending .sheet{width:min(640px,100%)}
 #pause h2{margin:0 0 8px;font-size:34px;letter-spacing:-.024em;text-wrap:balance}
@@ -125,6 +142,10 @@ button:disabled{background:var(--disabled-bg);color:var(--disabled-ink);box-shad
 #ending .sheet{text-align:center}
 #ending p{font-size:16px;line-height:1.56;color:var(--paper-dim)}
 #ending button{margin:8px 4px;white-space:nowrap}
+#endQuestion{font-size:22px;font-weight:700;color:var(--paper)}
+#fadeHome{position:fixed;inset:0;z-index:60;background:var(--ink);pointer-events:none;transition:opacity 1.6s var(--ease);display:none}
+html.js #fadeHome{display:block;opacity:0}
+html.js #fadeHome.on{opacity:1}
 .setrow{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);font-size:16px;text-align:left}
 .setrow input[type=range]{width:168px;accent-color:var(--accent)}
 .setrow input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent)}
@@ -153,8 +174,11 @@ body.touch #touchUI{display:block}
  #minimap{width:104px;height:104px}
  #quest{display:none}
  .menu-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
- .shop-head{flex-direction:column;gap:8px}
+ .shop-head{flex-direction:column;gap:8px;padding-top:24px}
  .shop-balance{text-align:left}
+ .shop-toolbar{top:150px}
+ .shop-cat h3{top:238px}
+ #shopSearch{flex:1 1 100%}
 }
 @media(prefers-reduced-motion:reduce){
  /* gentler, shorter entrance; content is visible by default either way */
@@ -162,6 +186,7 @@ body.touch #touchUI{display:block}
  .rise{animation-duration:.28s;animation-delay:0s}
  .item{transition:background-color .16s var(--ease),border-color .16s var(--ease)}
  .item:hover{transform:none}
+ .item{animation-duration:.18s}
 }
 </style></head><body>
 <div id="game"></div><div id="vignette"></div>
@@ -227,11 +252,15 @@ body.touch #touchUI{display:block}
 <button id="resetBtn" class="danger">Reset save</button>
 </div></div>
 <div class="overlay" id="ending" hidden><div class="sheet">
-<h1>The Moon is <span class="moon-line">clean</span></h1>
+<h1 id="endTitle">The Moon is <span class="moon-line">clean</span></h1>
 <p id="endStats"></p>
-<button id="ngPlusBtn">New Game+ (tougher dust, richer pay)</button>
-<p><button id="keepPlayingBtn" class="ghost">Keep playing</button></p>
+<p id="endQuestion">Do you want to go home?</p>
+<p><button id="goHomeBtn">Go home</button>
+<button id="stayBtn" class="ghost">Stay here</button></p>
+<p><button id="ngPlusBtn" class="ghost">New Game+ (tougher dust, richer pay)</button>
+<button id="keepPlayingBtn" class="ghost">Keep playing</button></p>
 </div></div>
+<div id="fadeHome" aria-hidden="true"></div>
 <div class="overlay" id="shop" hidden>
   <div class="sheet">
     <div class="shop-head">
@@ -239,6 +268,10 @@ body.touch #touchUI{display:block}
       <div class="shop-balance"><b id="shopCredits">0</b><span>credits available</span></div>
     </div>
     <p class="sub">The Department reimburses nothing. Spend the dust money wisely, press a number key to buy fast, B or Escape to close.</p>
+    <div class="shop-toolbar">
+      <div class="shop-tabs" id="shopTabs" role="tablist" aria-label="Upgrade categories"></div>
+      <input id="shopSearch" type="search" placeholder="Search upgrades" aria-label="Search upgrades">
+    </div>
     <div id="items"></div>
     <button id="closeShop" class="ghost">Back to work (B)</button>
   </div>
@@ -266,6 +299,15 @@ const CONFIG={
         {name:'Crater Fields',rMax:150,hardness:.62,value:1.6,unlockCost:700,reward:1200},
         {name:'Far Highlands',rMax:999,hardness:.38,value:2.6,unlockCost:2600,reward:4000}],
  gold:{min:25,max:80,count:6},
+ upgrades:{ /* new upgrade lines: base cost, step, max level */
+  hspeed:{base:500,step:450,max:5,per:.18},   // helper speed +18%/lv
+  hstore:{base:450,step:400,max:4,per:.5},     // helper storage +50%/lv
+  goldup:{base:600,step:550,max:3,per:.6},     // gold value +60%/lv, +1 patch/lv
+  comboup:{base:350,step:300,max:4,per:1.2},   // combo lasts +1.2s/lv
+  reach:{base:400,step:380,max:4,per:3},       // sweep reach +3m/lv
+  sellup:{base:700,step:650,max:5,per:.15},    // sale value +15%/lv
+  magnet:{base:380,step:340,max:4,per:2},      // sell + gold collect radius +2m/lv
+  belt:{base:500,step:420,max:4,per:.6}},      // conveyor speed +60%/lv
  milestones:[[.5,50],[1,100],[2,200],[4,400],[7,700],[12,1200],[20,2000],[35,3500],[55,6000],[80,10000],[95,15000]],
 };
 /* ---------- state ---------- */
@@ -278,11 +320,17 @@ const TOOLS=[
  {name:'Orbital scrubber',icon:'🛰️',radius:9.5,rate:135,cost:5000,shape:'circle',sound:'hum'},
  {name:'Push sweeper machine',icon:'🚜',radius:12,rate:210,cost:12000,shape:'rect',sound:'machine'},
 ];
-const S={credits:0,storage:0,capacity:CONFIG.storage.start,tool:0,speed:7,ships:0,started:false,drones:0,robots:0,truck:0,milestone:0,bankedMult:1,zonesUnlocked:1,depotAuto:0,depotFast:0,extraDepots:0,conveyor:0,truckUp:0,ngPlus:0,objectivesClaimed:[],stats:{playTime:0,dustSold:0,helperShips:0,goldFound:0},settings:{sensitivity:1,invertY:false,volume:.8,muted:false,quality:'high'},truckPos:null,playerPos:null,dustGrid:null,ended:false};
+const S={credits:0,storage:0,capacity:CONFIG.storage.start,tool:0,speed:7,ships:0,started:false,drones:0,robots:0,truck:0,milestone:0,bankedMult:1,zonesUnlocked:1,depotAuto:0,depotFast:0,extraDepots:0,conveyor:0,truckUp:0,ngPlus:0,hspeedLv:0,hstoreLv:0,goldLv:0,comboLv:0,reachLv:0,sellLv:0,magnetLv:0,beltLv:0,endingResolved:false,rocketGone:false,objectivesClaimed:[],stats:{playTime:0,dustSold:0,helperShips:0,goldFound:0},settings:{sensitivity:1,invertY:false,volume:.8,muted:false,quality:'high'},truckPos:null,playerPos:null,dustGrid:null,ended:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem('motm-save')||'{}'))}catch(e){}
 S.settings=Object.assign({sensitivity:1,invertY:false,volume:.8,muted:false,quality:'high'},S.settings||{});
 S.stats=Object.assign({playTime:0,dustSold:0,helperShips:0,goldFound:0},S.stats||{});
 S.valueSum=S.valueSum||0;S.zonesRewarded=S.zonesRewarded||[];
+['hspeedLv','hstoreLv','goldLv','comboLv','reachLv','sellLv','magnetLv','beltLv'].forEach(k=>S[k]=S[k]||0);
+S.endingResolved=!!S.endingResolved;S.rocketGone=!!S.rocketGone;
+const saleMult=()=>(1+S.sellLv*CONFIG.upgrades.sellup.per)*(1+S.ngPlus*.25);
+const comboDecay=()=>CONFIG.combo.decaySec+S.comboLv*CONFIG.upgrades.comboup.per;
+const sweepReach=()=>14+S.reachLv*CONFIG.upgrades.reach.per;
+const goldBonus=()=>Math.round((CONFIG.gold.min+Math.floor(Math.random()*(CONFIG.gold.max-CONFIG.gold.min)))*(1+S.goldLv*CONFIG.upgrades.goldup.per));
 CONFIG.tools=TOOLS;
 let dustDirty=false;
 function save(){if(NET.role==='guest')return;try{const {started,...rest}=S;
@@ -563,13 +611,118 @@ const toPx=(x,z)=>[ (x/WORLD+.5)*TEX, (z/WORLD+.5)*TEX ];
 
 /* ---------- collision: simple circle colliders ---------- */
 const colliders=[];
-function addCollider(x,z,r){colliders.push({x,z,r})}
-function resolveCollisions(pos,rad){
- for(const c of colliders){const dx=pos.x-c.x,dz=pos.z-c.z,d=Math.hypot(dx,dz),min=c.r+rad;
+function addCollider(x,z,r,big=true){colliders.push({x,z,r,big})}
+function resolveCollisions(pos,rad,forHelper){
+ for(const c of colliders){if(forHelper&&!c.big)continue;
+  const dx=pos.x-c.x,dz=pos.z-c.z,d=Math.hypot(dx,dz),min=c.r+rad;
   if(d>0.001&&d<min){pos.x=c.x+dx/d*min;pos.z=c.z+dz/d*min}
   else if(d<=0.001){pos.x=c.x+min}}
  const d=Math.hypot(pos.x,pos.z),max=WORLD/2-4;
  if(d>max){pos.x*=max/d;pos.z*=max/d}}
+
+/* NAV-PURE-START: helper navigation, no THREE/DOM. Waypoint tangent points +
+   repulsion field + slide projection + escalating unstuck (tangent drive ->
+   reverse out -> hop to nearest free point). Helpers only respect big
+   colliders; tiny rocks/poles never trap them. */
+function navBlocked(px,pz,tx,tz,rad,colliders){
+ let best=null,bd=1e9;
+ const dx=tx-px,dz=tz-pz,dist=Math.hypot(dx,dz)||1,ux=dx/dist,uz=dz/dist;
+ for(const c of colliders){if(!c.big)continue;
+  const cx=c.x-px,cz=c.z-pz,along=cx*ux+cz*uz;
+  if(along<0||along>dist)continue;
+  const perp=Math.abs(cx*uz-cz*ux),clear=c.r+rad+.6;
+  if(perp<clear&&along<bd){bd=along;best={c,along,perp,clear}}}
+ return best}
+function navWaypoint(px,pz,tx,tz,rad,colliders){
+ const b=navBlocked(px,pz,tx,tz,rad,colliders);if(!b)return null;
+ const c=b.c,dx=c.x-px,dz=c.z-pz,d=Math.hypot(dx,dz)||1,R=b.clear+1.2;
+ /* tangent points from helper to the inflated circle; pick the shorter detour */
+ const a=Math.acos(Math.min(1,R/Math.max(d,R))),base=Math.atan2(dz,dx);
+ let best=null,bs=1e18;
+ for(const s of[1,-1]){const ang=base+s*a;
+  const wx=c.x+Math.cos(ang)*R,wz=c.z+Math.sin(ang)*R;
+  const score=Math.hypot(wx-px,wz-pz)+Math.hypot(tx-wx,tz-wz);
+  if(score<bs){bs=score;best={x:wx,z:wz}}}
+ return best}
+function navFreePoint(px,pz,rad,colliders){
+ for(let ring=2;ring<=26;ring+=2)for(let k=0;k<16;k++){
+  const a=k/16*Math.PI*2,x=px+Math.cos(a)*ring,z=pz+Math.sin(a)*ring;
+  if(Math.hypot(x,z)>212)continue;
+  let ok=true;
+  for(const c of colliders){if(c.big&&Math.hypot(x-c.x,z-c.z)<c.r+rad+.8){ok=false;break}}
+  if(ok)return{x,z}}
+ return{x:px,z:pz}}
+function navStep(u,dt,colliders){
+ /* u: {x,z,tx,tz,speed,rad,wp,escapeT,escapeX,escapeZ,escapes,checkT,checkX,checkZ,hopped} */
+ const distT=Math.hypot(u.tx-u.x,u.tz-u.z);
+ if(u.wp&&Math.hypot(u.wp.x-u.x,u.wp.z-u.z)<1.4)u.wp=null;
+ if(!u.wp&&distT>3)u.wp=navWaypoint(u.x,u.z,u.tx,u.tz,u.rad,colliders);
+ const gx=u.wp?u.wp.x:u.tx,gz=u.wp?u.wp.z:u.tz;
+ let dx=gx-u.x,dz=gz-u.z;const gd=Math.hypot(dx,dz)||1;dx/=gd;dz/=gd;
+ let vx,vz;
+ if(u.escapeT>0){u.escapeT-=dt;vx=u.escapeX*u.speed;vz=u.escapeZ*u.speed}
+ else{
+  /* repulsion field + tangential flow around nearby big colliders */
+  let rx=0,rz=0;
+  for(const c of colliders){if(!c.big)continue;
+   const cx=u.x-c.x,cz=u.z-c.z,d=Math.hypot(cx,cz),range=c.r+u.rad+7;
+   if(d<range&&d>0.01){const w=Math.pow(1-d/range,1.5)*1.7;
+    rx+=cx/d*w;rz+=cz/d*w;
+    let txv=-cz/d,tzv=cx/d;
+    if(txv*dx+tzv*dz<0){txv=-txv;tzv=-tzv}
+    rx+=txv*w*.85;rz+=tzv*w*.85}}
+  vx=dx+rx;vz=dz+rz;
+  const vm=Math.hypot(vx,vz)||1;vx=vx/vm*u.speed;vz=vz/vm*u.speed;
+  /* slide projection: never push straight into a collider we are touching */
+  for(const c of colliders){if(!c.big)continue;
+   const cx=u.x-c.x,cz=u.z-c.z,d=Math.hypot(cx,cz),min=c.r+u.rad;
+   if(d<min+.25&&d>0.01){const nx=cx/d,nz=cz/d,into=vx*nx+vz*nz;
+    if(into<0){vx-=into*nx;vz-=into*nz}}}}
+ const px=u.x,pz=u.z;
+ u.x+=vx*dt;u.z+=vz*dt;
+ for(const c of colliders){if(!c.big)continue;
+  const cx=u.x-c.x,cz=u.z-c.z,d=Math.hypot(cx,cz),min=c.r+u.rad;
+  if(d>0.001&&d<min){u.x=c.x+cx/d*min;u.z=c.z+cz/d*min}
+  else if(d<=0.001)u.x=c.x+min}
+ const dc=Math.hypot(u.x,u.z);if(dc>216){u.x*=216/dc;u.z*=216/dc}
+ /* progress watchdog: escalate if barely moving while far from target */
+ u.checkT=(u.checkT||0)+dt;
+ if(u.checkT>=.7){
+  const moved=Math.hypot(u.x-(u.checkX??u.x),u.z-(u.checkZ??u.z));
+  u.checkT=0;u.checkX=u.x;u.checkZ=u.z;
+  if(distT>2.2&&moved<u.speed*.7*.28){
+   u.escapes=(u.escapes||0)+1;u.wp=null;
+   let best=null,bd=1e9;
+   for(const c of colliders){if(!c.big)continue;
+    const d=Math.hypot(u.x-c.x,u.z-c.z);if(d<bd){bd=d;best=c}}
+   if(u.escapes>=3||!best){ /* last resort: hop to nearest free point */
+    const f=navFreePoint(u.x,u.z,u.rad,colliders);
+    u.x=f.x;u.z=f.z;u.hopped=true;u.escapes=0;u.escapeT=0;
+    u.checkX=u.x;u.checkZ=u.z}
+   else if(u.escapes===2){ /* reverse straight out, then re-path */
+    const nx=(u.x-best.x)/(bd||1),nz=(u.z-best.z)/(bd||1);
+    u.escapeX=nx;u.escapeZ=nz;u.escapeT=.9}
+   else{ /* tangent drive around the obstacle */
+    const nx=(u.x-best.x)/(bd||1),nz=(u.z-best.z)/(bd||1);
+    let txv=-nz,tzv=nx;
+    if(txv*(u.tx-u.x)+tzv*(u.tz-u.z)<0){txv=-txv;tzv=-tzv}
+    u.escapeX=txv+nx*.6;u.escapeZ=tzv+nz*.6;
+    const el=Math.hypot(u.escapeX,u.escapeZ)||1;
+    u.escapeX/=el;u.escapeZ/=el;u.escapeT=1.3}}}
+ else if(distT<=2.2)u.escapes=0;
+ /* no-progress watchdog: if the target is not getting closer for 7s
+    (dense obstacle maze), hop to a free point nearer the target */
+ if(u.bestDist===undefined||distT<u.bestDist-1.5){u.bestDist=distT;u.noProgT=0}
+ else{u.noProgT=(u.noProgT||0)+dt;
+  if(u.noProgT>7&&distT>10){
+   const ux2=(u.tx-u.x)/distT,uz2=(u.tz-u.z)/distT;
+   const f=navFreePoint(u.x+ux2*22,u.z+uz2*22,u.rad,colliders);
+   u.x=f.x;u.z=f.z;u.hopped=true;u.wp=null;u.escapes=0;u.escapeT=0;
+   u.bestDist=Math.hypot(u.tx-u.x,u.tz-u.z);u.noProgT=0;
+   u.checkX=u.x;u.checkZ=u.z}}
+ return{vx,vz,moved:Math.hypot(u.x-px,u.z-pz)}}
+/* NAV-PURE-END */
+
 function steerAround(pos,tx,tz,rad){ /* helpers: push target sideways if a collider blocks the way */
  let ax=0,az=0;const dx=tx-pos.x,dz=tz-pos.z,dist=Math.hypot(dx,dz)||1;
  for(const c of colliders){const cx=c.x-pos.x,cz=c.z-pos.z,cd=Math.hypot(cx,cz);
@@ -578,10 +731,15 @@ function steerAround(pos,tx,tz,rad){ /* helpers: push target sideways if a colli
  return [tx+ax*4,tz+az*4]}
 /* rocks + hills */
 const rockMat=new THREE.MeshStandardMaterial({color:0x777c85,roughness:1,flatShading:true});
-for(let i=0;i<170;i++){const a=Math.random()*Math.PI*2,r=18+Math.random()*185,s=.4+Math.random()*2.6;
+const _rockPts=[];
+for(let i=0;i<120;i++){let x=0,z=0,s=.4+Math.random()*2.6,tries=0;
+ do{const a=Math.random()*Math.PI*2,r=36+Math.random()*172; /* clear plaza: no rocks within 36m */
+  x=Math.cos(a)*r;z=Math.sin(a)*r;tries++}
+ while(tries<24&&_rockPts.some(p=>Math.hypot(p[0]-x,p[1]-z)<11)); /* rocks spaced apart */
+ _rockPts.push([x,z]);const a=Math.atan2(z,x),r=Math.hypot(x,z);
  const rock=new THREE.Mesh(new THREE.IcosahedronGeometry(s,1),new THREE.MeshStandardMaterial({map:TEXS.regolith,color:new THREE.Color().setHSL(.6,.04,.5+Math.random()*.28),roughness:1,flatShading:true,envMapIntensity:.15}));
- rock.position.set(Math.cos(a)*r,s*.35,Math.sin(a)*r);rock.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3);
- rock.castShadow=rock.receiveShadow=true;scene.add(rock);if(s>0.85)addCollider(rock.position.x,rock.position.z,s*.85)}
+ rock.position.set(x,s*.35,z);rock.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3);
+ rock.castShadow=rock.receiveShadow=true;scene.add(rock);if(s>1.5)addCollider(x,z,s*.85,true);else if(s>0.85)addCollider(x,z,s*.85,false)} /* tiny rocks don't block helpers */
 for(let i=0;i<14;i++){const a=i/14*Math.PI*2+Math.random()*.3;
  const hill=new THREE.Mesh(new THREE.SphereGeometry(30+Math.random()*24,28,18),new THREE.MeshStandardMaterial({map:TEXS.regolith,color:0x9aa0ab,roughness:1,envMapIntensity:.12}));hill.scale.y=.34+Math.random()*.16;
  hill.position.set(Math.cos(a)*285,0,Math.sin(a)*285);hill.scale.x=hill.scale.z=1.9;scene.add(hill)}
@@ -608,8 +766,8 @@ for(let i=0;i<14;i++){const a=i/14*Math.PI*2+Math.random()*.3;
   mountain(Math.cos(a)*(238+Math.random()*36),Math.sin(a)*(238+Math.random()*36),
    34+Math.random()*42,30+Math.random()*26)}
  /* scattered mountains inside the play area */
- [[-88,-64,26,22],[96,-78,32,26],[-112,52,24,20],[118,66,29,24],[0,-138,36,30],
-  [-52,128,22,18],[64,132,27,22],[152,-8,24,20],[-158,-14,28,23]].forEach(([x,z,ht,rd])=>mountain(x,z,ht,rd));
+ [[-112,-82,26,22],[122,-100,32,26],[-142,66,24,20],[150,84,29,24],[0,-172,36,30],
+  [-66,160,22,18],[82,164,27,22],[188,-10,24,20],[-196,-18,28,23]].forEach(([x,z,ht,rd])=>mountain(x,z,ht,rd));
 }
 
 
@@ -617,7 +775,7 @@ for(let i=0;i<14;i++){const a=i/14*Math.PI*2+Math.random()*.3;
 {const peb=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.16,0),
   new THREE.MeshStandardMaterial({map:TEXS.regolith,color:0xa8adb8,roughness:1,flatShading:true,envMapIntensity:.15}),1700);
  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3();
- for(let i=0;i<1700;i++){const a=Math.random()*Math.PI*2,r=6+Math.pow(Math.random(),.7)*205,s=.35+Math.random()*1.7;
+ for(let i=0;i<1700;i++){const a=Math.random()*Math.PI*2,r=28+Math.pow(Math.random(),.7)*182,s=.35+Math.random()*1.7; /* pebbles out of the plaza */
   e.set(Math.random()*3,Math.random()*3,Math.random()*3);q.setFromEuler(e);
   v.set(Math.cos(a)*r,.05*s,Math.sin(a)*r);sc.set(s,s*(.55+Math.random()*.5),s);
   m4.compose(v,q,sc);peb.setMatrixAt(i,m4)}
@@ -651,9 +809,9 @@ function textSprite(text,color='#f4f1e8',size=54){const c=document.createElement
 const depotSign=textSprite('DEPOT · sell dust here','#ffb02e');depotSign.position.set(0,5.6,-4.6);depot.add(depotSign);
 /* flag */
 const pole=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,2.6),new THREE.MeshStandardMaterial({color:0xcccccc}));
-pole.position.set(5.4,1.3,2);scene.add(pole);
+pole.position.set(10,1.3,8);scene.add(pole);
 const flag=new THREE.Mesh(new THREE.PlaneGeometry(1.15,.72),new THREE.MeshStandardMaterial({color:0xffb02e,side:THREE.DoubleSide}));
-flag.position.set(5.98,2.25,2);scene.add(flag);
+flag.position.set(10.58,2.25,8);scene.add(flag);
 
 
 /* ---------- moon base: habitats, solar farm, tanks ---------- */
@@ -670,10 +828,10 @@ flag.position.set(5.98,2.25,2);scene.add(flag);
    leg.position.set(px,.7,0);g.add(leg)});
   const door=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.9,.18),dark);door.position.set(0,1.35,2.05);g.add(door);
   scene.add(g);return g}
- habitat(-17,-16,.5);habitat(18,-20,-.45,11);habitat(-26,4,1.15,7.5);
- addCollider(-17,-16,5.2);addCollider(18,-20,6);addCollider(-26,4,4.4);addCollider(0,-30,8.6);
+ habitat(-32,-26,.5);habitat(34,-30,-.45,11);habitat(-44,12,1.15,7.5);
+ addCollider(-32,-26,5.2);addCollider(34,-30,6);addCollider(-44,12,4.4);addCollider(0,-48,8.6);
  /* HQ building */
- const hq=new THREE.Group();hq.position.set(0,0,-30);scene.add(hq);
+ const hq=new THREE.Group();hq.position.set(0,0,-48);scene.add(hq);
  const main=new THREE.Mesh(new THREE.BoxGeometry(15,6.4,7),white);main.position.y=3.2;main.castShadow=true;hq.add(main);
  const stripe=new THREE.Mesh(new THREE.BoxGeometry(15.1,.55,7.1),orange);stripe.position.y=5.6;hq.add(stripe);
  for(let i=-3;i<=3;i++){const win=new THREE.Mesh(new THREE.BoxGeometry(1.25,3.6,.12),blue);
@@ -691,10 +849,10 @@ flag.position.set(5.98,2.25,2);scene.add(flag);
   const trim=new THREE.Mesh(new THREE.TorusGeometry(1.55,.05,8,8),orange);
   trim.rotation.x=Math.PI/2;trim.position.y=.26;g.add(trim);
   scene.add(g)}
- solar(-15,10,.4);solar(-20,15,.4);solar(-11,16,.4);solar(16,12,-.4);solar(21,17,-.4);
- [[-15,10],[-20,15],[-11,16],[16,12],[21,17]].forEach(([x,z])=>addCollider(x,z,1.8));
+ solar(-30,24,.4);solar(-40,34,.4);solar(-20,36,.4);solar(30,26,-.4);solar(42,36,-.4);
+ [[-30,24],[-40,34],[-20,36],[30,26],[42,36]].forEach(([x,z])=>addCollider(x,z,1.8));
  /* storage tanks */
- [[24,-6],[27.5,-9]].forEach(([x,z])=>{
+ [[40,-12],[48,-20]].forEach(([x,z])=>{
   const tank=new THREE.Mesh(new THREE.SphereGeometry(2.3,24,18),white);
   tank.position.set(x,2.7,z);tank.castShadow=true;scene.add(tank);
   const band=new THREE.Mesh(new THREE.TorusGeometry(2.32,.14,10,36),orange);
@@ -702,12 +860,12 @@ flag.position.set(5.98,2.25,2);scene.add(flag);
   const legs=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.9,1.1,10),dark);
   legs.position.set(x,.55,z);scene.add(legs);addCollider(x,z,2.7)});
  /* light poles around base */
- [[-9,-9],[9,-9],[-12,2],[12,2],[0,10]].forEach(([x,z])=>{
+ [[-28,-20],[28,-20],[-32,10],[32,10],[0,30]].forEach(([x,z])=>{
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,3.6),dark);
   pole.position.set(x,1.8,z);scene.add(pole);
   const bulb=new THREE.Mesh(new THREE.SphereGeometry(.2,12,12),new THREE.MeshBasicMaterial({color:0xffe2a8}));
   bulb.position.set(x,3.7,z);scene.add(bulb);
-  addCollider(x,z,.45)});
+  addCollider(x,z,.45,false)}); /* poles never trap helpers */
 }
 
 /* ---------- tool viewmodel ---------- */
@@ -874,31 +1032,81 @@ const UPGRADES=[
   cost:()=>S.conveyor?null:CONFIG.conveyor.cost,buy:()=>{S.conveyor=1;buildConveyor();toast('Conveyor running!')}},
  {id:'truck',name:()=>'🚛 Automatic sweep truck',desc:()=>`Radius ${CONFIG.helper.truck.radius}m · ${CONFIG.helper.truck.rate} dust/s · own ${CONFIG.helper.truck.capacity} storage`,
   cost:()=>S.truck?null:CONFIG.helper.truck.cost,buy:()=>{S.truck=1;spawnHelpers();toast('Sweep truck rolling!')}},
+ {id:'hspeed',name:()=>'💨 Helper thrusters ('+S.hspeedLv+'/'+CONFIG.upgrades.hspeed.max+')',
+  desc:()=>`Helper speed x${(1+S.hspeedLv*CONFIG.upgrades.hspeed.per).toFixed(2)} → x${(1+(S.hspeedLv+1)*CONFIG.upgrades.hspeed.per).toFixed(2)} · drones, crew and truck`,
+  cost:()=>S.hspeedLv>=CONFIG.upgrades.hspeed.max?null:CONFIG.upgrades.hspeed.base+S.hspeedLv*CONFIG.upgrades.hspeed.step,
+  buy:()=>{S.hspeedLv++;toast('Helpers are faster')}},
+ {id:'hstore',name:()=>'🧺 Helper cargo bays ('+S.hstoreLv+'/'+CONFIG.upgrades.hstore.max+')',
+  desc:()=>`Helper storage x${(1+S.hstoreLv*CONFIG.upgrades.hstore.per).toFixed(1)} → x${(1+(S.hstoreLv+1)*CONFIG.upgrades.hstore.per).toFixed(1)} · fewer depot trips`,
+  cost:()=>S.hstoreLv>=CONFIG.upgrades.hstore.max?null:CONFIG.upgrades.hstore.base+S.hstoreLv*CONFIG.upgrades.hstore.step,
+  buy:()=>{S.hstoreLv++;toast('Helper cargo bays expanded')}},
+ {id:'goldup',name:()=>'✨ Golden dust sense ('+S.goldLv+'/'+CONFIG.upgrades.goldup.max+')',
+  desc:()=>`Gold value x${(1+S.goldLv*CONFIG.upgrades.goldup.per).toFixed(1)} → x${(1+(S.goldLv+1)*CONFIG.upgrades.goldup.per).toFixed(1)} · +1 golden patch on the Moon`,
+  cost:()=>S.goldLv>=CONFIG.upgrades.goldup.max?null:CONFIG.upgrades.goldup.base+S.goldLv*CONFIG.upgrades.goldup.step,
+  buy:()=>{S.goldLv++;ensureGoldCount();toast('Golden dust sense sharpened')}},
+ {id:'comboup',name:()=>'🔥 Combo keeper ('+S.comboLv+'/'+CONFIG.upgrades.comboup.max+')',
+  desc:()=>`Combo lasts ${comboDecay().toFixed(1)}s → ${(comboDecay()+CONFIG.upgrades.comboup.per).toFixed(1)}s before fading`,
+  cost:()=>S.comboLv>=CONFIG.upgrades.comboup.max?null:CONFIG.upgrades.comboup.base+S.comboLv*CONFIG.upgrades.comboup.step,
+  buy:()=>{S.comboLv++;toast('Combo keeper installed')}},
+ {id:'reach',name:()=>'📏 Long-reach arm ('+S.reachLv+'/'+CONFIG.upgrades.reach.max+')',
+  desc:()=>`Sweep reach ${sweepReach()}m → ${sweepReach()+CONFIG.upgrades.reach.per}m · sweep where you look, from farther`,
+  cost:()=>S.reachLv>=CONFIG.upgrades.reach.max?null:CONFIG.upgrades.reach.base+S.reachLv*CONFIG.upgrades.reach.step,
+  buy:()=>{S.reachLv++;toast('Reach extended')}},
+ {id:'sellup',name:()=>'💰 Department contract ('+S.sellLv+'/'+CONFIG.upgrades.sellup.max+')',
+  desc:()=>`Sale value +${Math.round(S.sellLv*CONFIG.upgrades.sellup.per*100)}% → +${Math.round((S.sellLv+1)*CONFIG.upgrades.sellup.per*100)}% on every shipment`,
+  cost:()=>S.sellLv>=CONFIG.upgrades.sellup.max?null:CONFIG.upgrades.sellup.base+S.sellLv*CONFIG.upgrades.sellup.step,
+  buy:()=>{S.sellLv++;toast('Better contract signed')}},
+ {id:'magnet',name:()=>'🧲 Dust magnet ('+S.magnetLv+'/'+CONFIG.upgrades.magnet.max+')',
+  desc:()=>`Sell and golden-dust collect radius +${S.magnetLv*CONFIG.upgrades.magnet.per}m → +${(S.magnetLv+1)*CONFIG.upgrades.magnet.per}m`,
+  cost:()=>S.magnetLv>=CONFIG.upgrades.magnet.max?null:CONFIG.upgrades.magnet.base+S.magnetLv*CONFIG.upgrades.magnet.step,
+  buy:()=>{S.magnetLv++;toast('Dust magnet fitted')}},
+ {id:'belt',name:()=>'⏩ Turbo conveyor ('+S.beltLv+'/'+CONFIG.upgrades.belt.max+')',
+  desc:()=>`Conveyor speed x${(1+S.beltLv*CONFIG.upgrades.belt.per).toFixed(1)} → x${(1+(S.beltLv+1)*CONFIG.upgrades.belt.per).toFixed(1)} · crates pay out sooner`,
+  cost:()=>S.beltLv>=CONFIG.upgrades.belt.max?null:CONFIG.upgrades.belt.base+S.beltLv*CONFIG.upgrades.belt.step,
+  buy:()=>{S.beltLv++;toast('Conveyor turbocharged')}},
 ];
-const SHOP_CATS=[['Tools',['tool']],['Your gear',['cap','speed','truckup']],
- ['Helpers',['drone','robot','truck']],['Depot and logistics',['auto','fast','depot2','conveyor']],
- ['Zones',['zone']]];
+const SHOP_CATS=[['Tools',['tool','reach','comboup']],
+ ['Your gear',['cap','speed','truckup','magnet']],
+ ['Helpers',['drone','robot','truck','hspeed','hstore']],
+ ['Depot and logistics',['auto','fast','depot2','conveyor','belt','sellup']],
+ ['Zones and gold',['zone','goldup']]];
+let shopFilter='All',shopQuery='';
 function renderShop(){$('shopCredits').textContent=Math.floor(S.credits);
+ const tabs=['All',...SHOP_CATS.map(c=>c[0])];
+ $('shopTabs').innerHTML=tabs.map(t=>
+  `<button class="shop-tab" role="tab" data-tab="${t}" aria-selected="${t===shopFilter}">${t}</button>`).join('');
+ $('shopTabs').querySelectorAll('button[data-tab]').forEach(b=>b.onclick=()=>{
+  shopFilter=b.dataset.tab;renderShop()});
+ const q=shopQuery.trim().toLowerCase();
  const card=(u,i)=>{const c=u.cost();
   const raw=u.name();
   const icon=(raw.match(/^(\S+)\s/)||[])[1]||'';
   const title=icon&&!/^[A-Za-z]/.test(icon)?raw.slice(icon.length+1):raw;
+  const desc=u.desc();
+  if(q&&!(title+' '+desc).toLowerCase().includes(q))return'';
   const state=c===null?'maxed':S.credits>=c?'afford':'cant';
   const label=c===null?'Owned':c+' credits';
+  const chips=desc.split('·').map(s=>s.trim()).filter(Boolean)
+   .map(s=>`<span class="stat-chip">${s}</span>`).join('');
+  const need=c!==null&&S.credits<c?`<span class="need">Need ${Math.ceil(c-S.credits)} more</span>`:'';
   return `<article class="item ${state}" data-card="${i}">
    <div class="item-top"><div class="item-icon" aria-hidden="true">${icon&&!/^[A-Za-z]/.test(icon)?icon:'◆'}</div>
-   <div><p class="item-title">${title}</p><p>${u.desc()}</p></div></div>
-   <div class="item-foot"><span class="key-hint" aria-hidden="true">${(i+1)%10}</span>
-   <button data-i="${i}" class="${c===null?'owned':''}" ${c===null||S.credits<c?'disabled':''}>${label}</button></div></article>`};
- $('items').innerHTML=SHOP_CATS.map(([cat,ids])=>{
-  const cards=ids.map(id=>{const i=UPGRADES.findIndex(u=>u.id===id);return i<0?'':card(UPGRADES[i],i)}).join('');
-  return cards?`<section class="shop-cat"><h3>${cat}</h3><div class="shop-grid">${cards}</div></section>`:''}).join('');
+   <div><p class="item-title">${title}</p><div class="stat-chips">${chips}</div></div></div>
+   <div class="item-foot">${i<10?`<span class="key-hint" aria-hidden="true">${(i+1)%10}</span>`:''}
+   <button data-i="${i}" class="${c===null?'owned':''}" ${c===null||S.credits<c?'disabled':''}>${label}</button>${need}</div></article>`};
+ const html=SHOP_CATS.filter(([cat])=>shopFilter==='All'||cat===shopFilter)
+  .map(([cat,ids])=>{
+   const cards=ids.map(id=>{const i=UPGRADES.findIndex(u=>u.id===id);return i<0?'':card(UPGRADES[i],i)}).join('');
+   return cards?`<section class="shop-cat"><h3>${cat}</h3><div class="shop-grid">${cards}</div></section>`:''}).join('');
+ $('items').innerHTML=html||'<p class="shop-empty">No upgrades match that search.</p>';
  $('items').querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{
   const cardEl=b.closest('.item');
   attemptBuy(UPGRADES[+b.dataset.i]);
   const fresh=document.querySelector(`[data-card="${b.dataset.i}"]`);
   if(fresh){fresh.classList.remove('bought');void fresh.offsetWidth;fresh.classList.add('bought')}
   else if(cardEl)cardEl.classList.add('bought')})}
+$('shopSearch').addEventListener('input',e=>{shopQuery=e.target.value;renderShop()});
+$('shopSearch').addEventListener('keydown',e=>e.stopPropagation());
 function toggleShop(){const sh=$('shop');
  if(sh.hidden){try{renderShop()}catch(err){console.error(err)}
   sh.hidden=false;sh.style.display='grid';
@@ -1007,45 +1215,39 @@ function spawnHelpers(){
  for(const kind of ['drone','robot','truck'])
   while(have[kind]<want[kind]){have[kind]++;
   const g=kind==='drone'?makeDrone():kind==='robot'?makeAstronaut([0xffb02e,0x14b8c4,0xe84393,0x7c5cff][have.robot%4]):makeTruck();
-  g.userData.storage=0;g.userData.capacity=CONFIG.helper[kind].capacity;g.userData.returning=false;
-  const a=Math.random()*Math.PI*2,r=10+Math.random()*22;
+  g.userData.storage=0;g.userData.baseCap=CONFIG.helper[kind].capacity;g.userData.capacity=CONFIG.helper[kind].capacity;g.userData.baseSpeed=g.userData.speed;g.userData.returning=false;g.userData.nav=null;
+  const a=Math.random()*Math.PI*2,r=30+Math.random()*20;
   g.position.set(Math.cos(a)*r,g.userData.hover,Math.sin(a)*r);
   g.userData.tx=g.position.x;g.userData.tz=g.position.z;
   scene.add(g);helpers.push(g)}}
 spawnHelpers();
 function updateHelpers(dt,time){
  for(const g of helpers){const u=g.userData;u.timer-=dt;
+  u.capacity=(u.baseCap||CONFIG.helper[u.kind].capacity)*(1+S.hstoreLv*CONFIG.upgrades.hstore.per);
+  const spd=(u.baseSpeed||u.speed)*(1+S.hspeedLv*CONFIG.upgrades.hspeed.per);
   const dx=u.tx-g.position.x,dz=u.tz-g.position.z,dist=Math.hypot(dx,dz);
   if(!u.returning&&(dist<1.6||u.timer<=0)){
    const target=findDustyTarget(g.position.x,g.position.z);
-   u.tx=target.x;u.tz=target.z;u.timer=16+Math.random()*10}
+   u.tx=target.x;u.tz=target.z;u.timer=16+Math.random()*10;if(u.nav)u.nav.wp=null}
   else if(dist>0.01){
-   const rad=u.kind==='truck'?2.4:.8,px=g.position.x,pz=g.position.z;
-   let vx,vz;
-   if(u.escapeT>0&&u.kind!=='drone'){ /* unstuck: drive tangentially around the obstacle */
-    u.escapeT-=dt;vx=u.escapeX*u.speed;vz=u.escapeZ*u.speed}
-   else{const [stx,stz]=u.kind==='drone'?[u.tx,u.tz]:steerAround(g.position,u.tx,u.tz,u.kind==='truck'?2.4:1);
-    const sdx=stx-g.position.x,sdz=stz-g.position.z,sd=Math.hypot(sdx,sdz)||1;
-    vx=sdx/sd*u.speed;vz=sdz/sd*u.speed}
-   g.position.x+=vx*dt;g.position.z+=vz*dt;
-   const targetYaw=Math.atan2(vx,vz);
-   let dy=targetYaw-g.rotation.y;while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
-   g.rotation.y+=dy*Math.min(1,dt*2.4);
-   if(u.kind!=='drone'){resolveCollisions(g.position,rad);
-    /* stuck detection: wanted to move but collision cancelled it */
-    const moved=Math.hypot(g.position.x-px,g.position.z-pz),wanted=u.speed*dt;
-    if(wanted>0&&moved<wanted*.35){u.stuckT=(u.stuckT||0)+dt}else u.stuckT=0;
-    if(u.stuckT>.45){u.stuckT=0;
-     /* nearest collider: escape along its tangent, side facing the target */
-     let best=null,bd=1e9;for(const c of colliders){const d=Math.hypot(g.position.x-c.x,g.position.z-c.z);if(d<bd){bd=d;best=c}}
-     if(best){const nx=(g.position.x-best.x)/(bd||1),nz=(g.position.z-best.z)/(bd||1);
-      let txv=-nz,tzv=nx;
-      if(txv*(u.tx-g.position.x)+tzv*(u.tz-g.position.z)<0){txv=-txv;tzv=-tzv}
-      u.escapeX=txv+nx*.55;u.escapeZ=tzv+nz*.55;
-      const el=Math.hypot(u.escapeX,u.escapeZ)||1;u.escapeX/=el;u.escapeZ/=el;
-      u.escapeT=1.4;u.escapes=(u.escapes||0)+1;
-      if(u.escapes>=3&&!u.returning){u.escapes=0;u.timer=0} /* give up on this target, pick another */
-     }}}}
+   if(u.kind==='drone'){ /* drones fly over everything */
+    g.position.x+=dx/dist*spd*dt;g.position.z+=dz/dist*spd*dt;
+    g.rotation.y=Math.atan2(dx,dz)}
+   else{
+    /* clear approach lane when returning: aim south of the depot, then in */
+    let gx=u.tx,gz=u.tz;
+    if(u.returning){const dep=nearestDepot(g.position.x,g.position.z);
+     if(Math.hypot(g.position.x-dep.x,g.position.z-dep.z)>10){gx=dep.x;gz=dep.z+11}}
+    if(!u.nav)u.nav={x:g.position.x,z:g.position.z,tx:gx,tz:gz,speed:spd,
+     rad:u.kind==='truck'?2.4:.8,wp:null,escapeT:0,escapes:0,checkT:0};
+    const nav=u.nav;nav.x=g.position.x;nav.z=g.position.z;
+    nav.tx=gx;nav.tz=gz;nav.speed=spd;nav.hopped=false;
+    const step=navStep(nav,dt,colliders);
+    g.position.x=nav.x;g.position.z=nav.z;
+    if(nav.hopped)puff(g.position.x,g.position.z,16); /* dust puff masks the hop */
+    const targetYaw=Math.atan2(step.vx,step.vz);
+    let dy=targetYaw-g.rotation.y;while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
+    g.rotation.y+=dy*Math.min(1,dt*2.4)}}
   if(u.kind==='drone'){g.position.y=u.hover+Math.sin(time*3+g.position.x)*.14;
    u.rotors.forEach(r=>r.rotation.y+=dt*38)}
   if(u.brush&&u.kind==='drone')u.brush.rotation.y+=dt*9;
@@ -1066,7 +1268,7 @@ function updateHelpers(dt,time){
    u.tx=dep.x;u.tz=dep.z;
    if(Math.hypot(g.position.x-dep.x,g.position.z-dep.z)<5&&u.storage>=1){
     const sold=Math.floor(u.storage),avgV=u.storage>0?(u.valueSum||u.storage)/u.storage:1;
-    const pay=Math.round(sold*CONFIG.saleValue*avgV*(1+S.ngPlus*.25));
+    const pay=Math.round(sold*CONFIG.saleValue*avgV*saleMult());
     S.credits+=pay;S.stats.dustSold+=sold;S.stats.helperShips++;
     u.storage=0;u.valueSum=0;u.returning=false;u.timer=0;
     launchRocket(dep);blip(620,.12,'triangle',.04);save();hud()}}
@@ -1080,7 +1282,7 @@ function sweepHelper(x,z,radius,rate,dt,heading,addFn){
 
 
 /* ---------- manual (drivable) sweep truck ---------- */
-const manualTruck=makeTruck();manualTruck.position.set(7,0,7);manualTruck.rotation.y=-.6;scene.add(manualTruck);
+const manualTruck=makeTruck();manualTruck.position.set(11,0,11);manualTruck.rotation.y=-.6;scene.add(manualTruck);
 if(S.truckPos){manualTruck.position.set(S.truckPos.x,0,S.truckPos.z);manualTruck.rotation.y=S.truckPos.ry||0}
 if(S.playerPos){camera.position.set(S.playerPos.x,1.7,S.playerPos.z);yaw=S.playerPos.yaw||0}
 const manualSign=textSprite('YOUR TRUCK · press E','#57c7ff',44);
@@ -1202,6 +1404,9 @@ function spawnGold(){const a=Math.random()*Math.PI*2,r=16+Math.random()*170;
  const sparkle=new THREE.Mesh(new THREE.SphereGeometry(.22,10,10),new THREE.MeshBasicMaterial({color:0xffe27a}));sparkle.position.set(x,1.1,z);scene.add(sparkle);
  goldSpots.push({x,z,m,sparkle,pulse:Math.random()*7})}
 for(let i=0;i<6;i++)spawnGold();
+function ensureGoldCount(){if(NET.role==='guest')return;
+ const want=CONFIG.gold.count+S.goldLv;
+ while(goldSpots.length<want)spawnGold()}
 function questTextOld(){
  if(S.ships===0)return '🎯 Quest: fill storage, sell at the depot';
  if(S.tool===0)return '🎯 Quest: earn 40 credits, buy the Hand brush (B)';
@@ -1221,14 +1426,15 @@ function designTick(dt,time){
   toast(`🏅 ${MILESTONES[milestone][0]}% of the Moon cleaned! Department bonus +${bonus} credits`);coopEventToast(`🏅 ${MILESTONES[milestone][0]}% cleaned! +${bonus} credits`);
   blip(880,.16,'triangle',.07);setTimeout(()=>blip(1320,.2,'triangle',.07),120);
   milestone++;S.milestone=milestone;save();hud()}
- if(NET.role!=='guest'){objectivesTick(dt);conveyorTick(dt)}
+ if(NET.role!=='guest'){objectivesTick(dt);conveyorTick(dt);ensureGoldCount()}
 }
 function checkGold(x,z){
- if(NET.role==='guest'){for(const g of goldSpots)if(Math.hypot(x-g.x,z-g.z)<3.2){
+ const goldR=3.2+S.magnetLv*CONFIG.upgrades.magnet.per;
+ if(NET.role==='guest'){for(const g of goldSpots)if(Math.hypot(x-g.x,z-g.z)<goldR){
    coopSend({t:'gold',x:g.x,z:g.z});g.m.visible=false;g.sparkle.visible=false;return}return}
  for(let i=goldSpots.length-1;i>=0;i--){const g=goldSpots[i];
-  if(Math.hypot(x-g.x,z-g.z)<3.2){
-   const bonus=25+Math.floor(Math.random()*55);
+  if(Math.hypot(x-g.x,z-g.z)<goldR){
+   const bonus=goldBonus();
    S.credits+=bonus;scene.remove(g.m);scene.remove(g.sparkle);goldSpots.splice(i,1);
    S.stats.goldFound++;window.__trauma=Math.min(1,(window.__trauma||0)+.16);toast(`✨ Golden dust! +${bonus} credits`);blip(1180,.14,'triangle',.08);
    puff(g.x,g.z,22);spawnGold();save();hud();return}}
@@ -1265,6 +1471,39 @@ const rocket=new THREE.Group();scene.add(rocket);rocket.visible=false;
  flame.rotation.x=Math.PI;flame.position.y=-.4;rocket.add(flame);rocket.userData.flame=flame;
 }
 let rocketState=null;
+/* the base rocket: your ride home, parked on its own pad away from the plaza */
+const baseRocket=new THREE.Group();baseRocket.position.set(22,0,-36);scene.add(baseRocket);
+{
+ const padM=new THREE.Mesh(new THREE.CylinderGeometry(4.6,4.6,.24,36),mat(0x2a2f3a,.7));
+ padM.position.y=.12;padM.receiveShadow=true;baseRocket.add(padM);
+ const ringM=new THREE.Mesh(new THREE.TorusGeometry(4.6,.09,8,52),new THREE.MeshBasicMaterial({color:0x57c7ff}));
+ ringM.rotation.x=Math.PI/2;ringM.position.y=.26;baseRocket.add(ringM);
+ const ship=new THREE.Group();ship.name='ship';baseRocket.add(ship);
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.85,9.5,24),mat(0xf4f6f8,.35));
+ body.position.y=6.4;body.castShadow=true;ship.add(body);
+ const nose=new THREE.Mesh(new THREE.ConeGeometry(1.5,3.4,24),mat(0xff7a1a,.45));
+ nose.position.y=12.85;ship.add(nose);
+ const band=new THREE.Mesh(new THREE.CylinderGeometry(1.62,1.72,1.1,24),mat(0xff7a1a,.5));
+ band.position.y=3.6;ship.add(band);
+ const win=new THREE.Mesh(new THREE.CircleGeometry(.55,20),new THREE.MeshBasicMaterial({color:0x7fd0ff}));
+ win.position.set(0,8.6,1.62);ship.add(win);
+ for(let i=0;i<3;i++){const fin=new THREE.Mesh(new THREE.BoxGeometry(.2,3,1.7),mat(0x232a35,.5));
+  const a=i/3*Math.PI*2;fin.position.set(Math.cos(a)*1.85,2,Math.sin(a)*1.85);
+  fin.rotation.y=-a;ship.add(fin)}
+ const flame=new THREE.Mesh(new THREE.ConeGeometry(1.3,4.6,18),
+  new THREE.MeshBasicMaterial({color:0xffb02e,transparent:true,opacity:.92}));
+ flame.rotation.x=Math.PI;flame.position.y=-.6;flame.visible=false;flame.name='flame';ship.add(flame);
+ const sign=textSprite('HOME ROCKET','#57c7ff',46);sign.position.set(0,16.4,0);baseRocket.add(sign);
+ addCollider(22,-36,3.4);
+}
+const baseShip=baseRocket.getObjectByName('ship');
+const baseFlame=baseRocket.getObjectByName('flame');
+function applyRocketGone(){
+ if(S.rocketGone){baseShip.rotation.z=1.25;baseShip.position.y=-3.4;
+  baseShip.traverse(o=>{if(o.material&&o.material.color)o.material=o.material.clone(),o.material.color.multiplyScalar(.32)});
+  baseFlame.visible=false}
+ else{baseShip.rotation.z=0;baseShip.position.y=0;baseShip.visible=true}}
+applyRocketGone();
 function launchRocket(dep){window.__trauma=Math.min(1,(window.__trauma||0)+.32);
  if(NET.role==='host')coopSendAll({t:'rocket',x:dep.x,z:dep.z});
  if(rocketState)return;
@@ -1282,11 +1521,11 @@ function rocketTick(dt,time){
 /* crosshair -> ground point, clamped to max reach */
 function aimPoint(){
  const dir=new THREE.Vector3();camera.getWorldDirection(dir);
- let t=14;
- if(dir.y<-0.02)t=Math.min(14,camera.position.y/-dir.y);
+ const REACH=sweepReach();let t=REACH;
+ if(dir.y<-0.02)t=Math.min(REACH,camera.position.y/-dir.y);
  const x=camera.position.x+dir.x*t,z=camera.position.z+dir.z*t;
  const dx=x-camera.position.x,dz=z-camera.position.z,d=Math.hypot(dx,dz);
- if(d>14)return{x:camera.position.x+dx/d*14,z:camera.position.z+dz/d*14};
+ if(d>REACH)return{x:camera.position.x+dx/d*REACH,z:camera.position.z+dz/d*REACH};
  return{x,z}}
 
 /* ---------- touch controls ---------- */
@@ -1371,7 +1610,7 @@ function buildExtraDepots(){
 }
 /* conveyor: drop pad -> belt -> depot */
 let conveyorGroup=null;const beltQueue=[];
-const BELT_FROM={x:12,z:20},BELT_TO={x:2.5,z:-2};
+const BELT_FROM={x:18,z:30},BELT_TO={x:3,z:-1};
 function buildConveyor(){
  if(conveyorGroup){conveyorGroup.visible=true;return}
  conveyorGroup=new THREE.Group();scene.add(conveyorGroup);
@@ -1395,20 +1634,20 @@ function conveyorTick(dt){
  if(!S.conveyor)return;
  const d=Math.hypot(camera.position.x-BELT_FROM.x,camera.position.z-BELT_FROM.z);
  if(d<3&&S.storage>=1&&!driving){
-  const move=Math.min(S.storage,CONFIG.conveyor.transferRate*dt);
+  const move=Math.min(S.storage,CONFIG.conveyor.transferRate*(1+S.beltLv*CONFIG.upgrades.belt.per)*dt);
   const avgV=S.storage>0?(S.valueSum||S.storage)/S.storage:1;
   beltQueue.push({t:0,units:move,value:avgV,mult:S.bankedMult});
   S.storage-=move;S.valueSum=Math.max(0,(S.valueSum||0)-move*avgV);
   if(S.storage<1){S.bankedMult=1;combo=0;$('combo').style.opacity=0}
   hud()}
- for(let i=beltQueue.length-1;i>=0;i--){const q=beltQueue[i];q.t+=dt/CONFIG.conveyor.travelSec;
+ for(let i=beltQueue.length-1;i>=0;i--){const q=beltQueue[i];q.t+=dt*(1+S.beltLv*CONFIG.upgrades.belt.per)/CONFIG.conveyor.travelSec;
   if(!q.crate){q.crate=new THREE.Mesh(new THREE.BoxGeometry(.8,.6,.8),mat(0xffb02e,.7));scene.add(q.crate)}
   const t=Math.min(1,q.t);
   q.crate.position.set(BELT_FROM.x+(BELT_TO.x-BELT_FROM.x)*t,1.15,BELT_FROM.z+(BELT_TO.z-BELT_FROM.z)*t);
   q.crate.rotation.y=t*4;
   if(q.t>=1){scene.remove(q.crate);beltQueue.splice(i,1);
    const sold=Math.floor(q.units);
-   if(sold>=1){const pay=Math.round(sold*CONFIG.saleValue*q.mult*q.value*(1+S.ngPlus*.25));
+   if(sold>=1){const pay=Math.round(sold*CONFIG.saleValue*q.mult*q.value*saleMult());
     S.credits+=pay;S.ships++;S.stats.dustSold+=sold;
     toast(`🎞️ Conveyor delivered ${sold} dust → +${pay} credits`);
     launchRocket(nearestDepot(BELT_TO.x,BELT_TO.z));save();hud()}}}
@@ -1463,19 +1702,78 @@ function objectivesTick(dt){
    S.zonesRewarded.push(z);S.credits+=CONFIG.zones[z].reward;
    toast(`🗺️ ${CONFIG.zones[z].name} finished! +${CONFIG.zones[z].reward} credits`);coopEventToast(`🗺️ ${CONFIG.zones[z].name} finished! +${CONFIG.zones[z].reward} credits`);
    blip(880,.2,'triangle',.08);save();hud()}}
- /* ending */
- if(!S.ended&&cleanedFrac()>=.999){
-  S.ended=true;save();
-  const mins=Math.floor(S.stats.playTime/60),secs=Math.floor(S.stats.playTime%60);
-  $('endStats').textContent=`100% clean in ${mins}m ${secs}s · ${S.stats.dustSold} dust sold · `+
-   `${S.ships+S.stats.helperShips} shipments · ${S.stats.goldFound} golden patches · NG+ level ${S.ngPlus}. `+
-   `The Department sends its regards (and no bonus).`;
-  $('ending').hidden=false;coopSendAll({t:'ending'});document.exitPointerLock&&document.exitPointerLock();
-  launchSound()}
+ /* ending: 100% cleared -> "Do you want to go home?" */
+ if(S.started&&!S.ended&&!S.endingResolved&&cleanedFrac()>=.999)showEndingChoice();
 }
-$('keepPlayingBtn').onclick=()=>{$('ending').hidden=true};
+function showEndingChoice(){
+ S.ended=true;save();
+ const mins=Math.floor(S.stats.playTime/60),secs=Math.floor(S.stats.playTime%60);
+ $('endTitle').innerHTML='The Moon is <span class="moon-line">clean</span>';
+ $('endStats').textContent=`100% clean in ${mins}m ${secs}s · ${S.stats.dustSold} dust sold · `+
+  `${S.ships+S.stats.helperShips} shipments · ${S.stats.goldFound} golden patches · NG+ level ${S.ngPlus}. `+
+  `The Department sends its regards (and no bonus).`;
+ $('endQuestion').textContent=NET.role==='guest'
+  ?'Do you want to go home? The host decides for the crew.'
+  :'Do you want to go home?';
+ $('goHomeBtn').disabled=NET.role==='guest';
+ $('stayBtn').disabled=NET.role==='guest';
+ $('ending').hidden=false;
+ if(NET.role==='host')coopSendAll({t:'ending'});
+ document.exitPointerLock&&document.exitPointerLock();
+ launchSound()}
+$('keepPlayingBtn').onclick=()=>{$('ending').hidden=true;$('fadeHome').classList.remove('on')};
+let homeCine=null,blastFx=null;
+function endingChoice(choice,fromHost){
+ if(NET.role==='guest'&&!fromHost)return;
+ $('ending').hidden=true;
+ if(NET.role==='host')coopSendAll({t:'ending-choice',choice});
+ if(choice==='home'){
+  S.endingResolved=true;save();
+  homeCine={t:0};baseFlame.visible=true;launchSound();
+  window.__trauma=Math.min(1,(window.__trauma||0)+.4);
+  toast('🚀 Boarding the home rocket… Earth, here you come!')}
+ else{ /* stay: the base rocket blasts and turns back into dust */
+  S.rocketGone=true;S.ended=false;S.endingResolved=false;
+  blastFx={t:0};window.__trauma=1;noiseBurst(1.8,180,.3);launchSound();
+  for(let i=0;i<7;i++)puff(baseRocket.position.x+(Math.random()-.5)*6,
+   baseRocket.position.z+(Math.random()-.5)*6,42);
+  applyRocketGone();
+  /* the blast re-dusts the whole Moon: play continues */
+  for(let i=0;i<dustGrid.length;i++){const gx=i%GRID,gy=(i/GRID)|0;
+   const x=(gx+.5)*CELL-WORLD/2,z=(gy+.5)*CELL-WORLD/2;
+   dustGrid[i]=Math.hypot(x,z)<WORLD/2-2?1:0}
+  gridRemaining=gridTotal;repaintDust();
+  S.milestone=0;milestone=0;save();hud();
+  toast('💥 You stayed. The home rocket blasted into dust — the Moon is dirty again. Sweep on!');
+  if(NET.role==='host')coopFullSync()}}
+$('goHomeBtn').onclick=()=>endingChoice('home');
+$('stayBtn').onclick=()=>endingChoice('stay');
+function endingTick(dt,time){
+ if(blastFx){blastFx.t+=dt;
+  if(blastFx.t<2.6&&Math.random()<.7)
+   puff(baseRocket.position.x+(Math.random()-.5)*5,baseRocket.position.z+(Math.random()-.5)*5,3);
+  if(blastFx.t>=2.6)blastFx=null}
+ if(!homeCine)return;
+ homeCine.t+=dt;const t=homeCine.t;
+ const lift=Math.max(0,(t-1.1)*(t-1.1)*9);
+ baseShip.position.y=lift;baseShip.rotation.y+=dt*.35;
+ baseFlame.visible=t>.8;
+ baseFlame.scale.y=1+Math.sin(time*42)*.4;
+ if(t>1.1&&Math.random()<.85)puff(baseRocket.position.x,baseRocket.position.z,3);
+ /* camera watches the rocket climb toward Earth */
+ const lookY=Math.min(70,8+lift);
+ camera.lookAt(baseRocket.position.x,lookY,baseRocket.position.z);
+ if(t>3.4)$('fadeHome').classList.add('on');
+ if(t>5.2){homeCine=null;baseFlame.visible=false;baseShip.visible=false;S.rocketGone=true;save();
+  $('endTitle').innerHTML='Welcome <span class="moon-line">home</span>';
+  $('endQuestion').textContent='The Moon stays clean behind you. Play again whenever you like.';
+  $('goHomeBtn').disabled=true;$('stayBtn').disabled=true;
+  $('ending').hidden=false;
+  setTimeout(()=>$('fadeHome').classList.remove('on'),350)}}
 $('ngPlusBtn').onclick=()=>{if(NET.role==='guest'){toast('Only the host can start New Game+.');return}
- S.ngPlus++;S.ended=false;S.milestone=0;milestone=0;
+ S.ngPlus++;S.ended=false;S.endingResolved=false;S.rocketGone=false;applyRocketGone();
+ $('goHomeBtn').disabled=false;$('stayBtn').disabled=false;
+ S.milestone=0;milestone=0;
  S.objectivesClaimed=[];S.zonesRewarded=[];
  for(let i=0;i<dustGrid.length;i++){const gx=i%GRID,gy=(i/GRID)|0;
   const x=(gx+.5)*CELL-WORLD/2,z=(gy+.5)*CELL-WORLD/2;
@@ -1558,7 +1856,8 @@ function validateSweep(it,tool,WORLD){
 /* COOP-PURE-END */
 
 const SHARED_FIELDS=['credits','tool','capacity','speed','drones','robots','truck','zonesUnlocked',
- 'depotAuto','depotFast','extraDepots','conveyor','truckUp','ngPlus','milestone','ships','ended'];
+ 'depotAuto','depotFast','extraDepots','conveyor','truckUp','ngPlus','milestone','ships','ended',
+ 'hspeedLv','hstoreLv','goldLv','comboLv','reachLv','sellLv','magnetLv','beltLv','rocketGone'];
 function sharedState(){const o={};SHARED_FIELDS.forEach(k=>o[k]=S[k]);
  o.objectivesClaimed=[...S.objectivesClaimed];o.zonesRewarded=[...S.zonesRewarded];
  o.stats={...S.stats};return o}
@@ -1568,7 +1867,7 @@ function applySharedState(o){if(!o)return;
  if(o.zonesRewarded)S.zonesRewarded=o.zonesRewarded;
  if(o.stats)S.stats=Object.assign(S.stats,o.stats);
  milestone=S.milestone||0;
- buildTool();buildExtraDepots();if(S.conveyor)buildConveyor();
+ buildTool();buildExtraDepots();if(S.conveyor)buildConveyor();applyRocketGone();ensureGoldCount();
  if(conveyorGroup)conveyorGroup.visible=!!S.conveyor;
  hud();if(!$('shop').hidden)renderShop()}
 function goldList(){return goldSpots.map(g=>[Math.round(g.x*10)/10,Math.round(g.z*10)/10])}
@@ -1648,7 +1947,7 @@ function syncHelperMeshes(list){if(!list)return;
   if(!g||g.userData.kind!==h.kind){
    if(g)scene.remove(g);
    g=h.kind==='drone'?makeDrone():h.kind==='robot'?makeAstronaut(COOP_COLORS[i%4]):makeTruck();
-   g.userData.storage=0;g.userData.capacity=CONFIG.helper[h.kind].capacity;
+   g.userData.storage=0;g.userData.baseCap=CONFIG.helper[h.kind].capacity;g.userData.capacity=CONFIG.helper[h.kind].capacity;g.userData.baseSpeed=g.userData.speed;
    g.position.set(h.x,g.userData.hover||0,h.z);scene.add(g);helpers[i]=g}
   g.userData.netX=h.x;g.userData.netZ=h.z;g.userData.netRy=h.ry})}
 
@@ -1690,7 +1989,7 @@ function handleGuestMessage(conn,m){
   if(sold<1)return;
   const mult=Math.min(CONFIG.combo.maxMult,Math.max(1,+m.mult||1));
   const avgV=Math.min(3,Math.max(.5,+m.avgV||1));
-  const pay=Math.round(sold*CONFIG.saleValue*mult*avgV*(1+S.ngPlus*.25));
+  const pay=Math.round(sold*CONFIG.saleValue*mult*avgV*saleMult());
   S.credits+=pay;S.ships++;S.stats.dustSold+=sold;
   est.storage=Math.max(0,est.storage-sold);NET.guestEst.set(id,est);
   const dep=nearestDepot(r?r.tx:0,r?r.tz:0);launchRocket(dep);
@@ -1701,7 +2000,7 @@ function handleGuestMessage(conn,m){
  if(m.t==='gold'){
   const i=goldSpots.findIndex(g=>Math.hypot(g.x-m.x,g.z-m.z)<4.5);
   if(i<0)return;
-  const g=goldSpots[i],bonus=CONFIG.gold.min+Math.floor(Math.random()*(CONFIG.gold.max-CONFIG.gold.min));
+  const g=goldSpots[i],bonus=goldBonus();
   S.credits+=bonus;S.stats.goldFound++;
   scene.remove(g.m);scene.remove(g.sparkle);goldSpots.splice(i,1);spawnGold();
   puff(g.x,g.z,22);save();hud();
@@ -1806,7 +2105,7 @@ function joinRoom(){
     const px=TEX/GRID;
     for(const [i,v] of cells){const gx=i%GRID,gy=(i/GRID)|0;
      ux.clearRect(gx*px,gy*px,px+1,px+1);
-     if(v>10){ux.fillStyle=`rgba(183,186,192,${(.88*v/255).toFixed(3)})`;
+     if(v>10){ux.fillStyle=`rgba(216,204,178,${(.95*v/255).toFixed(3)})`;
       ux.fillRect(gx*px,gy*px,px+1,px+1)}}
     dustDirty=true;hud();return}
    if(m.t==='full'){if(m.grid&&loadGrid(m.grid))repaintDust();
@@ -1821,8 +2120,8 @@ function joinRoom(){
    if(m.t==='toast'){toast(m.msg);return}
    if(m.t==='rocket'){if(!rocketState){rocket.position.set(m.x,0,m.z);
      rocket.visible=true;rocketState={t:0};launchSound()}return}
-   if(m.t==='ending'){$('endStats').textContent='100% clean — the whole crew did it! The host can start New Game+.';
-    $('ending').hidden=false;return}
+   if(m.t==='ending'){showEndingChoice();return}
+   if(m.t==='ending-choice'){endingChoice(m.choice,true);return}
    if(m.t==='full-room'){fail('That room is full (4 players).');return}
   });
   const hostGone=()=>{if(NET.role==='guest'){
@@ -1842,7 +2141,7 @@ function restoreSolo(){
  Object.keys(S).forEach(k=>{if(k!=='settings'&&k!=='started')delete S[k]});
  Object.assign(S,{credits:0,storage:0,capacity:CONFIG.storage.start,tool:0,speed:7,ships:0,
   drones:0,robots:0,truck:0,milestone:0,bankedMult:1,zonesUnlocked:1,depotAuto:0,depotFast:0,
-  extraDepots:0,conveyor:0,truckUp:0,ngPlus:0,objectivesClaimed:[],zonesRewarded:[],
+  extraDepots:0,conveyor:0,truckUp:0,ngPlus:0,hspeedLv:0,hstoreLv:0,goldLv:0,comboLv:0,reachLv:0,sellLv:0,magnetLv:0,beltLv:0,endingResolved:false,rocketGone:false,objectivesClaimed:[],zonesRewarded:[],
   stats:{playTime:0,dustSold:0,helperShips:0,goldFound:0},ended:false,valueSum:0},b);
  S.settings=keepSettings;S.started=true;
  milestone=S.milestone||0;combo=0;
@@ -1858,7 +2157,7 @@ function restoreSolo(){
  if(conveyorGroup)conveyorGroup.visible=!!S.conveyor;
  if(S.conveyor)buildConveyor();
  while(goldSpots.length){const g=goldSpots.pop();scene.remove(g.m);scene.remove(g.sparkle)}
- for(let i=0;i<CONFIG.gold.count;i++)spawnGold();
+ for(let i=0;i<CONFIG.gold.count+(S.goldLv||0);i++)spawnGold();
  if(S.truckPos){manualTruck.position.set(S.truckPos.x,0,S.truckPos.z);manualTruck.rotation.y=S.truckPos.ry||0}
  if(S.playerPos){camera.position.set(S.playerPos.x,1.7,S.playerPos.z);yaw=S.playerPos.yaw||0}
  driving=false;toolGroup.visible=true;manualSign.visible=true;
@@ -1976,7 +2275,7 @@ function animate(){
  if(active){const gx=aim.x,gz=aim.z;
   const gained=sweepAt(gx,gz,dt);hud();checkGold(gx,gz);
   if(NET.role==='guest')queueSweepIntent(gx,gz,TOOLS[S.tool].radius,TOOLS[S.tool].rate,dt,TOOLS[S.tool].shape||'circle',yaw);
-  if(gained>0){combo+=dt*7;comboTimer=1.6;
+  if(gained>0){combo+=dt*7;comboTimer=comboDecay();
    if(combo>=10){$('combo').textContent='🔥 x'+Math.min(5,1+Math.floor(combo/18))+' combo';$('combo').style.opacity=1}
    if(Math.random()<dt*3)blip(420+Math.min(combo*6,420),.05,'sine',.018)}sweepRing.visible=true;sweepRing.position.x=gx;sweepRing.position.z=gz;const rr=TOOLS[S.tool].radius;sweepRing.scale.set(rr,rr,1);
   const tAnim=TOOLS[S.tool].sound;
@@ -1988,7 +2287,7 @@ function animate(){
  const sellPos=driving?manualTruck.position:camera.position;
  const nearDep=nearestDepot(sellPos.x,sellPos.z);
  const dd=Math.hypot(sellPos.x-nearDep.x,sellPos.z-nearDep.z);
- const sellR=S.depotAuto?CONFIG.depot.autoCollectRadius:CONFIG.depot.sellRadius;
+ const sellR=(S.depotAuto?CONFIG.depot.autoCollectRadius:CONFIG.depot.sellRadius)+S.magnetLv*CONFIG.upgrades.magnet.per;
  if(NET.role==='guest'&&dd<sellR&&S.storage>=1&&sellCooldown<=0){
   const sold=Math.floor(S.storage),avgV=S.storage>0?(S.valueSum||S.storage)/S.storage:1;
   coopSend({t:'sell',sold,mult:S.bankedMult,avgV});
@@ -1997,12 +2296,12 @@ function animate(){
   launchRocket(nearDep);hud();toast(`🚀 Shipment sent: ${sold} dust (host confirming…)`);
   blip(740,.15,'triangle',.07);
  }else if(dd<sellR&&S.storage>=1&&sellCooldown<=0){
-  const sold=Math.floor(S.storage),mult=S.bankedMult,avgV=S.storage>0?(S.valueSum||S.storage)/S.storage:1,pay=Math.round(sold*CONFIG.saleValue*mult*avgV*(1+S.ngPlus*.25));
+  const sold=Math.floor(S.storage),mult=S.bankedMult,avgV=S.storage>0?(S.valueSum||S.storage)/S.storage:1,pay=Math.round(sold*CONFIG.saleValue*mult*avgV*saleMult());
   S.credits+=pay;S.storage-=sold;S.valueSum=Math.max(0,(S.valueSum||0)-sold*avgV);S.bankedMult=1;combo=0;$('combo').style.opacity=0;S.ships++;S.stats.dustSold+=sold;sellCooldown=CONFIG.depot.cooldown/(S.depotFast?2.5:1);launchRocket(nearDep);save();hud();
   toast(`🚀 Shipment launched: ${sold} dust → +${pay} credits${mult>1.05?' (banked combo x'+mult.toFixed(1)+'!)':''}`);blip(740,.15,'triangle',.07);setTimeout(()=>blip(990,.18,'triangle',.07),110);
   puff(depot.position.x,depot.position.z,26);
  }
- if(NET.role==='guest')coopHelperLerp(dt);else updateHelpers(dt,time);updateManualTruck(dt);coopTick(dt,time);designTick(dt,time);audioTick(active);gamepadTick(dt);minimapTick(dt);rocketTick(dt,time);
+ if(NET.role==='guest')coopHelperLerp(dt);else updateHelpers(dt,time);updateManualTruck(dt);coopTick(dt,time);designTick(dt,time);endingTick(rawDt,time);audioTick(active);gamepadTick(dt);minimapTick(dt);rocketTick(dt,time);
  window.__truckPos={x:manualTruck.position.x,z:manualTruck.position.z,ry:manualTruck.rotation.y};
  window.__playerPos={x:camera.position.x,z:camera.position.z,yaw};S.stats.playTime+=dt;
  ring.material.color.setHex(S.storage>=S.capacity?0x57c7ff:0xffb02e);
@@ -2025,5 +2324,5 @@ function animate(){
  renderer.render(scene,camera);
 }
 hud();applySettings();animate();
-if(S.credits>0||S.tool>0)toast('Welcome back, sweeper. Progress restored. [motm-v2] [motm-coop] [motm-realistic] [motm-menu-redesign]');
+if(S.credits>0||S.tool>0)toast('Welcome back, sweeper. Progress restored. [motm-v2] [motm-coop] [motm-realistic] [motm-menu-redesign] [motm-spacious-ending]');
 </script></body></html>
