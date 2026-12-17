@@ -161,6 +161,17 @@ body.touch #touchUI{display:block}
 #btnSweep{right:28px;bottom:104px;width:104px;height:104px;font-size:16px;background:var(--sweep-bg);color:var(--accent-ink)}
 #btnShop{right:148px;bottom:96px;width:64px;height:64px;font-size:12px}
 #btnDrive{right:52px;bottom:224px;width:72px;height:72px;font-size:12px}
+#btnJump{right:140px;bottom:196px;width:64px;height:64px;font-size:11px}
+#btnJet{right:36px;bottom:312px;width:64px;height:64px;font-size:11px}
+#btnNV{left:28px;bottom:248px;width:56px;height:56px;font-size:11px}
+#btnGrav{left:96px;bottom:248px;width:56px;height:56px;font-size:10px}
+#nvg{position:fixed;inset:0;z-index:4;pointer-events:none;display:none;background:radial-gradient(circle at 50% 50%,rgba(80,255,140,.10),rgba(0,60,20,.38) 78%,rgba(0,20,8,.72));mix-blend-mode:screen}
+.level-pips{display:flex;gap:4px;margin-top:6px}
+.level-pips i{width:16px;height:6px;border-radius:3px;background:rgba(255,255,255,.16)}
+.level-pips i.on{background:var(--accent)}
+.item.locked{opacity:.62}
+.lock-reason{font-size:12px;color:#ffb02e;font-weight:700}
+.base-price{text-decoration:line-through;opacity:.55;margin-right:6px;font-weight:600}
 #minimap{position:fixed;right:16px;bottom:16px;z-index:5;border-radius:16px;border:1px solid var(--line);background:var(--map-bg)}
 #coopBar{top:16px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:12px;font-size:14px;pointer-events:auto;max-width:94vw;flex-wrap:wrap;justify-content:center}
 #coopBar button{padding:8px 16px;min-height:44px;font-size:13px}
@@ -216,7 +227,7 @@ body.touch #touchUI{display:block}
         <div class="menu-stat"><b id="menuCleaned">0.0%</b><span>Moon cleaned</span></div>
         <div class="menu-stat"><b id="menuTool">Toothbrush</b><span>current tool</span></div>
       </div>
-      <div class="keys rise rise-4"><span><b>WASD</b> move</span><span><b>Mouse</b> look</span><span><b>Hold click</b> sweep</span><span><b>Shift</b> sprint</span><span><b>B</b> upgrades</span><span><b>E</b> drive truck</span></div>
+      <div class="keys rise rise-4"><span><b>WASD</b> move</span><span><b>Mouse</b> look</span><span><b>Hold click</b> sweep</span><span><b>Shift</b> sprint</span><span><b>B</b> upgrades</span><span><b>E</b> drive truck</span><span><b>V</b> jump</span><span><b>F</b> jetpack</span><span><b>G</b> gravity</span><span><b>N</b> night vision</span></div>
     </div>
     <div class="menu-actions">
       <div class="action-panel rise rise-2">
@@ -237,7 +248,7 @@ body.touch #touchUI{display:block}
 </div>
 
 <div id="touchUI"><div id="stick"><div id="stickKnob"></div></div>
-<button class="tbtn" id="btnSweep">SWEEP</button><button class="tbtn" id="btnShop">SHOP</button><button class="tbtn" id="btnDrive">DRIVE</button></div>
+<button class="tbtn" id="btnSweep">SWEEP</button><button class="tbtn" id="btnShop">SHOP</button><button class="tbtn" id="btnDrive">DRIVE</button><button class="tbtn" id="btnJump">JUMP</button><button class="tbtn" id="btnJet">JET</button><button class="tbtn" id="btnNV">NVG</button><button class="tbtn" id="btnGrav">GRAV</button></div><div id="nvg"></div>
 <canvas id="minimap" width="156" height="156" aria-label="Minimap of remaining dust, depots and helpers"></canvas>
 <div class="hud card" id="coopBar"><span>Room <span id="roomCode"></span></span><span id="coopPlayers"></span><button id="copyRoomBtn">Copy invite</button><button id="leaveCoopBtn" class="ghost">Leave</button></div>
 <div class="overlay" id="pause" hidden><div class="sheet">
@@ -267,7 +278,7 @@ body.touch #touchUI{display:block}
       <div><h2>Upgrade shop</h2></div>
       <div class="shop-balance"><b id="shopCredits">0</b><span>credits available</span></div>
     </div>
-    <p class="sub">The Department reimburses nothing. Spend the dust money wisely, press a number key to buy fast, B or Escape to close.</p>
+    <p class="sub">The Department reimburses nothing. Supply Wall + Upgrade Matrix. Spend the dust money wisely, B or Escape to close.</p>
     <div class="shop-toolbar">
       <div class="shop-tabs" id="shopTabs" role="tablist" aria-label="Upgrade categories"></div>
       <input id="shopSearch" type="search" placeholder="Search upgrades" aria-label="Search upgrades">
@@ -284,7 +295,7 @@ import * as THREE from 'three';
 
 /* ---------- config: every balance number lives here ---------- */
 const CONFIG={
- saleValue:2,                 // credits per dust unit (before combo / zone / NG+)
+ saleValue:.35,                 // credits per dust unit (before combo / zone / NG+)
  combo:{gainPerSec:7,decaySec:1.6,perTier:18,maxMult:5},
  tools:null,                  // filled from TOOLS below
  helper:{drone:{radius:2.2,rate:13,speed:6.5,capacity:25,cost:400,costStep:350,max:5},
@@ -295,10 +306,10 @@ const CONFIG={
  boots:{baseCost:70,costStep:90,maxSpeed:13,step:1.2},
  depot:{sellRadius:4.4,cooldown:1.2,autoCollectRadius:16,autoCollectCost:600,fastSellCost:500,extraDepotCost:1500},
  conveyor:{cost:800,transferRate:30,travelSec:6},
- zones:[{name:'Base Flats',rMax:78,hardness:1,value:1,unlockCost:0,reward:300},
-        {name:'Crater Fields',rMax:150,hardness:.62,value:1.6,unlockCost:700,reward:1200},
-        {name:'Far Highlands',rMax:999,hardness:.38,value:2.6,unlockCost:2600,reward:4000}],
- gold:{min:25,max:80,count:6},
+ zones:[{name:'Base Flats',rMax:78,hardness:1,value:1,unlockCost:0,reward:30},
+        {name:'Crater Fields',rMax:150,hardness:.62,value:1.6,unlockCost:700,reward:120},
+        {name:'Far Highlands',rMax:999,hardness:.38,value:2.6,unlockCost:2600,reward:400}],
+ gold:{min:3,max:10,count:6},
  upgrades:{ /* new upgrade lines: base cost, step, max level */
   hspeed:{base:500,step:450,max:5,per:.18},   // helper speed +18%/lv
   hstore:{base:450,step:400,max:4,per:.5},     // helper storage +50%/lv
@@ -308,28 +319,59 @@ const CONFIG={
   sellup:{base:700,step:650,max:5,per:.15},    // sale value +15%/lv
   magnet:{base:380,step:340,max:4,per:2},      // sell + gold collect radius +2m/lv
   belt:{base:500,step:420,max:4,per:.6}},      // conveyor speed +60%/lv
- milestones:[[.5,50],[1,100],[2,200],[4,400],[7,700],[12,1200],[20,2000],[35,3500],[55,6000],[80,10000],[95,15000]],
+ milestones:[[.5,10],[1,20],[2,40],[4,80],[7,140],[12,240],[20,400],[35,700],[55,1200],[80,2000],[95,3000]],
 };
 /* ---------- state ---------- */
-const TOOLS=[
- {name:'Toothbrush',icon:'🪥',radius:1.9,rate:9,cost:0,shape:'circle',sound:'scrub'},
- {name:'Hand brush',icon:'🧹',radius:2.7,rate:16,cost:40,shape:'rect',sound:'scrub'},
- {name:'Push broom',icon:'🧹',radius:3.9,rate:27,cost:220,shape:'rect',sound:'scrub'},
- {name:'Dust vacuum',icon:'🌀',radius:5.2,rate:45,cost:650,shape:'cone',sound:'vacuum'},
- {name:'Lunar sweeper',icon:'🚜',radius:7.2,rate:78,cost:1800,shape:'circle',sound:'disc'},
- {name:'Orbital scrubber',icon:'🛰️',radius:9.5,rate:135,cost:5000,shape:'circle',sound:'hum'},
- {name:'Push sweeper machine',icon:'🚜',radius:12,rate:210,cost:12000,shape:'rect',sound:'machine'},
+const TOOLS=[ /* Phase 1 Supply Wall: exact names/prices; 1 kg = 60 dust units */
+ {name:'Toothbrush',icon:'🪥',radius:1.9,rate:9,cost:0,kg:.5,shape:'circle',sound:'scrub',containerCosts:[5,10,20]},
+ {name:'Nail Brush',icon:'🖌️',radius:2.2,rate:13,cost:5,kg:.75,shape:'rect',sound:'scrub',containerCosts:[8,15,30]},
+ {name:'Hand Brush',icon:'🧹',radius:2.7,rate:18,cost:10,kg:1,shape:'rect',sound:'scrub',containerCosts:[10,20,40]},
+ {name:'Household Broom',icon:'🧹',radius:3.6,rate:30,cost:25,kg:3,shape:'rect',sound:'scrub',containerCosts:[30,60,120]},
+ {name:'Wide Broom',icon:'🧹',radius:4.6,rate:45,cost:75,kg:6,shape:'rect',sound:'scrub',containerCosts:[60,120,240]},
+ {name:'Extra Wide Broom',icon:'🧹',radius:5.8,rate:65,cost:150,kg:12,shape:'rect',sound:'machine',containerCosts:[120,240,480]},
 ];
-const S={credits:0,storage:0,capacity:CONFIG.storage.start,tool:0,speed:7,ships:0,started:false,drones:0,robots:0,truck:0,milestone:0,bankedMult:1,zonesUnlocked:1,depotAuto:0,depotFast:0,extraDepots:0,conveyor:0,truckUp:0,ngPlus:0,hspeedLv:0,hstoreLv:0,goldLv:0,comboLv:0,reachLv:0,sellLv:0,magnetLv:0,beltLv:0,endingResolved:false,rocketGone:false,objectivesClaimed:[],stats:{playTime:0,dustSold:0,helperShips:0,goldFound:0},settings:{sensitivity:1,invertY:false,volume:.8,muted:false,quality:'high'},truckPos:null,playerPos:null,dustGrid:null,ended:false};
+const S={credits:0,storage:0,capacity:CONFIG.storage.start,tool:0,speed:7,ships:0,started:false,drones:0,robots:0,truck:0,milestone:0,bankedMult:1,zonesUnlocked:1,depotAuto:0,depotFast:0,extraDepots:0,conveyor:0,truckUp:0,ngPlus:0,hspeedLv:0,hstoreLv:0,goldLv:0,comboLv:0,reachLv:0,sellLv:0,magnetLv:0,beltLv:0,endingResolved:false,rocketGone:false,objectivesClaimed:[],stats:{playTime:0,dustSold:0,helperShips:0,goldFound:0},settings:{sensitivity:1,invertY:false,volume:.8,muted:false,quality:'high'},truckPos:null,playerPos:null,dustGrid:null,ended:false,phase1:false,toolsOwned:[true,false,false,false,false,false],containers:[0,0,0,0,0,0],buildingTool:0,suit:{belt:0,lamp:0,grav:0,jet:0,nvg:0},gravOn:false,nvgOn:false,matrix:{compactor:0,autopacker:0,wide:0,deep:0,long:0,surge:0,servo:0,leap:0,exo:0,rapid:0,tether:0,throwA:0,express:0,market:0,supplier:0,region:0,exchange:0}};
 try{Object.assign(S,JSON.parse(localStorage.getItem('motm-save')||'{}'))}catch(e){}
 S.settings=Object.assign({sensitivity:1,invertY:false,volume:.8,muted:false,quality:'high'},S.settings||{});
 S.stats=Object.assign({playTime:0,dustSold:0,helperShips:0,goldFound:0},S.stats||{});
 S.valueSum=S.valueSum||0;S.zonesRewarded=S.zonesRewarded||[];
 ['hspeedLv','hstoreLv','goldLv','comboLv','reachLv','sellLv','magnetLv','beltLv'].forEach(k=>S[k]=S[k]||0);
 S.endingResolved=!!S.endingResolved;S.rocketGone=!!S.rocketGone;
-const saleMult=()=>(1+S.sellLv*CONFIG.upgrades.sellup.per)*(1+S.ngPlus*.25);
+/* ---- Phase 1 save migration: map old progress, never wipe ---- */
+S.toolsOwned=Array.isArray(S.toolsOwned)?S.toolsOwned:[true,false,false,false,false,false];
+S.containers=Array.isArray(S.containers)?S.containers:[0,0,0,0,0,0];
+S.suit=Object.assign({belt:0,lamp:0,grav:0,jet:0,nvg:0},S.suit||{});
+S.matrix=Object.assign({compactor:0,autopacker:0,wide:0,deep:0,long:0,surge:0,servo:0,leap:0,exo:0,rapid:0,tether:0,throwA:0,express:0,market:0,supplier:0,region:0,exchange:0},S.matrix||{});
+if(!S.phase1){
+ const oldTool=S.tool||0,map=[0,2,3,4,5,5,5],mapped=map[Math.min(oldTool,6)]||0;
+ for(let i=0;i<=mapped;i++)S.toolsOwned[i]=true;
+ S.tool=mapped;
+ /* old storage capacity -> container level on mapped tool + credit compensation */
+ const oldCap=S.capacity||30;
+ S.containers[mapped]=oldCap>=240?3:oldCap>=120?2:oldCap>=55?1:0;
+ S.credits=(S.credits||0)+Math.max(0,Math.round((oldCap-30)*.5))+Math.max(0,oldTool-1)*25;
+ /* old speed/reach/sell lines -> matrix equivalents */
+ S.matrix.servo=Math.min(3,Math.max(0,Math.round(((S.speed||7)-7)/1.2)));
+ S.matrix.long=Math.min(2,S.reachLv||0);if(S.matrix.long&&!S.matrix.wide)S.matrix.wide=1;
+ S.matrix.market=Math.min(3,S.sellLv||0);S.sellLv=0;S.reachLv=0;
+ S.phase1=true;
+}
+S.tool=Math.min(5,Math.max(0,S.tool||0));S.toolsOwned[0]=true;
+const KG_UNITS=60;
+const supplierDiscount=()=>S.matrix.supplier>=2?.10:S.matrix.supplier>=1?.05:0;
+const discounted=base=>Math.max(0,Math.round(base*(1-supplierDiscount())));
+const containerMult=i=>[1,2,4,8][S.containers[i]||0];
+const capKg=()=>TOOLS[S.tool].kg*containerMult(S.tool)*(1+S.matrix.compactor*.15)*(1+S.suit.belt*.10);
+function syncCapacity(){S.capacity=Math.round(capKg()*KG_UNITS)}
+function syncSpeed(){S.speed=7*(1+S.matrix.servo*.07)*(S.matrix.exo?1.08:1)}
+const widthMult=()=>1+S.matrix.wide*.08+(S.matrix.surge?.10:0);
+const depthMult=()=>1+S.matrix.deep*.12+(S.matrix.surge?.10:0);
+const effRadius=()=>TOOLS[S.tool].radius*widthMult();
+const effRate=()=>TOOLS[S.tool].rate*depthMult();
+syncCapacity();syncSpeed();
+const saleMult=()=>(1+S.matrix.market*.06+(S.matrix.exchange?.10:0))*(1+S.ngPlus*.25);
 const comboDecay=()=>CONFIG.combo.decaySec+S.comboLv*CONFIG.upgrades.comboup.per;
-const sweepReach=()=>14+S.reachLv*CONFIG.upgrades.reach.per;
+const sweepReach=()=>12+S.matrix.long*.75+(S.matrix.surge?.5:0);
 const goldBonus=()=>Math.round((CONFIG.gold.min+Math.floor(Math.random()*(CONFIG.gold.max-CONFIG.gold.min)))*(1+S.goldLv*CONFIG.upgrades.goldup.per));
 CONFIG.tools=TOOLS;
 let dustDirty=false;
@@ -882,14 +924,14 @@ function buildTool(){
   const hnd=add(new THREE.Mesh(new THREE.CylinderGeometry(.016,.02,.5,8),M(0x2f6fd6,.4)));hnd.rotation.x=1.2;
   add(new THREE.Mesh(new THREE.BoxGeometry(.055,.035,.13),M(0xf4f6f8,.4)),0,-.2,-.24);
   add(new THREE.Mesh(new THREE.BoxGeometry(.05,.045,.11),M(0x9fd8ff,.9)),0,-.245,-.24);
- }else if(t===1){ /* hand brush */
+ }else if(t===1||t===2){ /* nail / hand brush */
   const hnd=add(new THREE.Mesh(new THREE.CylinderGeometry(.025,.03,.55,8),M(0x8a5a33,.6)));hnd.rotation.x=1.15;
-  add(new THREE.Mesh(new THREE.BoxGeometry(.24,.05,.15),M(0xe8b13c,.6)),0,-.23,-.26);
-  add(new THREE.Mesh(new THREE.BoxGeometry(.24,.08,.13),M(0xff8c1a,.95)),0,-.29,-.26);
- }else if(t===2){ /* push broom, wide */
+  const bw=t===1?.15:.24;add(new THREE.Mesh(new THREE.BoxGeometry(bw,.05,.15),M(0xe8b13c,.6)),0,-.23,-.26);
+  add(new THREE.Mesh(new THREE.BoxGeometry(bw,.08,.13),M(0xff8c1a,.95)),0,-.29,-.26);
+ }else if(t>=3){ /* household / wide / extra wide broom */
   const hnd=add(new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.85,8),M(0x6b7280,.5)));hnd.rotation.x=1.05;hnd.position.y=.08;
-  add(new THREE.Mesh(new THREE.BoxGeometry(.62,.06,.14),M(0x39414e,.5)),0,-.28,-.3);
-  add(new THREE.Mesh(new THREE.BoxGeometry(.62,.1,.12),M(0xff8c1a,.95)),0,-.35,-.3);
+  const bw2=[.4,.62,.86][t-3];add(new THREE.Mesh(new THREE.BoxGeometry(bw2,.06,.14),M(0x39414e,.5)),0,-.28,-.3);
+  add(new THREE.Mesh(new THREE.BoxGeometry(bw2,.1,.12),M(0xff8c1a,.95)),0,-.35,-.3);
  }else if(t===3){ /* vacuum: hose + canister + nozzle */
   const can=add(new THREE.Mesh(new THREE.CylinderGeometry(.13,.15,.34,14),M(0x2f6fd6,.4)),.16,-.18,.05);
   const hose=add(new THREE.Mesh(new THREE.TorusGeometry(.22,.032,8,20,Math.PI*1.2),M(0x232a35,.7)),.02,-.12,-.1);
@@ -918,6 +960,19 @@ function buildTool(){
  toolGroup.add(toolMesh);
 }
 buildTool();
+/* Phase 1 suit gear visuals: helmet lamp + night vision */
+const helmetLamp=new THREE.SpotLight(0xfff2d8,0,30,.62,.45,1.2);
+helmetLamp.position.set(0,.12,0);camera.add(helmetLamp);
+helmetLamp.target.position.set(0,-.25,-6);camera.add(helmetLamp.target);
+function applySuitFx(){
+ const lv=S.suit?S.suit.lamp:0;
+ helmetLamp.intensity=lv?[0,55,110,190,300][lv]:0;
+ helmetLamp.distance=[0,22,34,48,65][lv]||0;
+ const nv=!!(S.suit&&S.suit.nvg&&S.nvgOn);
+ const el=document.getElementById('nvg');if(el)el.style.display=nv?'block':'none';
+ renderer.toneMappingExposure=nv?1.45:1.04;
+}
+applySuitFx();
 
 /* dust particles */
 const P=420,pGeo=new THREE.BufferGeometry(),pPos=new Float32Array(P*3),pVel=[];
@@ -939,7 +994,10 @@ addEventListener('keydown',e=>{keys[e.code]=true;
   const idx=(+e.code.slice(5)+9)%10,u=UPGRADES[idx];
   if(u)attemptBuy(u)}
  if(e.code==='Escape'&&S.started){if(!$('shop').hidden)toggleShop();else togglePause()}
- if(e.code==='Space')sweeping=true});
+ if(e.code==='Space')sweeping=true;
+ if(e.code==='KeyV')tryJump();
+ if(e.code==='KeyG'&&S.started){if(S.suit.grav){S.gravOn=!S.gravOn;toast(S.gravOn?'🥾 Gravity Boots: Earth-like gravity ON':'🥾 Gravity Boots: lunar gravity');save()}else toast('🥾 Buy Gravity Boots in the shop (B) first')}
+ if(e.code==='KeyN'&&S.started){if(S.suit.nvg){S.nvgOn=!S.nvgOn;applySuitFx();toast(S.nvgOn?'🌙 Night vision ON':'🌙 Night vision OFF');save()}else toast('🌙 Buy Night Vision Goggles in the shop (B) first')}});
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space')sweeping=false});
 addEventListener('mousedown',e=>{if(e.button===0&&S.started&&$('shop').hidden&&$('pause').hidden)sweeping=true});
 addEventListener('mouseup',e=>{if(e.button===0)sweeping=false});
@@ -990,22 +1048,105 @@ function hud(){const t=TOOLS[S.tool];
  $('credits').innerHTML=`${Math.floor(S.credits)} <small>credits</small>`;
  $('cleaned').textContent=(cleanedFrac()*100).toFixed(1)+'%';
  $('ships').textContent=S.ships;$('toolstat').textContent=t.name;
- $('toolname').innerHTML=`<span>${t.name}</span>, storage ${Math.floor(S.storage)} / ${S.capacity}`;
+ $('toolname').innerHTML=`<span>${t.name}</span>, storage ${(S.storage/KG_UNITS).toFixed(2)} / ${capKg().toFixed(2)} kg`;
  $('fill').style.transform='scaleX('+Math.min(1,S.storage/S.capacity)+')';
  if($('menuCredits')){$('menuCredits').textContent=Math.floor(S.credits);$('menuCleaned').textContent=(cleanedFrac()*100).toFixed(1)+'%';$('menuTool').textContent=t.name}
- $('hint').textContent=S.storage>=S.capacity?'Storage full. Walk to the glowing depot to sell.':'Hold mouse to sweep, walk to the glowing depot to sell, press B for upgrades';
+ $('hint').textContent=S.storage>=S.capacity?(S.matrix.autopacker?'Auto-Packer packing capsules…':'Storage full. Walk to the glowing depot to sell.'):'Hold mouse to sweep, walk to the glowing depot to sell, press B for upgrades';
 }
 
 /* ---------- shop ---------- */
-const UPGRADES=[
- {id:'tool',name:()=>TOOLS[S.tool+1]?`${TOOLS[S.tool+1].icon} ${TOOLS[S.tool+1].name}`:'Best tool owned',
-  desc:()=>TOOLS[S.tool+1]?`Radius ${TOOLS[S.tool].radius}m → ${TOOLS[S.tool+1].radius}m · rate ${TOOLS[S.tool].rate} → ${TOOLS[S.tool+1].rate} dust/s · shape ${TOOLS[S.tool+1].shape}`:'The Department is impressed.',
-  cost:()=>TOOLS[S.tool+1]?TOOLS[S.tool+1].cost:null,
-  buy:()=>{S.tool++;buildTool();toast(`New tool: ${TOOLS[S.tool].name}`)}},
- {id:'cap',name:()=>'🎒 Bigger storage',desc:()=>`Capacity ${S.capacity} → ${S.capacity+CONFIG.storage.step} dust per trip`,
-  cost:()=>CONFIG.storage.baseCost+Math.floor((S.capacity-CONFIG.storage.start)/CONFIG.storage.step)*CONFIG.storage.costStep,buy:()=>{S.capacity+=CONFIG.storage.step;toast('Storage upgraded')}},
- {id:'speed',name:()=>'🥾 Moon boots',desc:()=>`Speed ${S.speed.toFixed(1)} → ${(S.speed+CONFIG.boots.step).toFixed(1)} m/s`,
-  cost:()=>S.speed>=CONFIG.boots.maxSpeed?null:CONFIG.boots.baseCost+Math.floor((S.speed-7)/CONFIG.boots.step)*CONFIG.boots.costStep,buy:()=>{S.speed+=CONFIG.boots.step;toast('Moon boots fitted')}},
+/* ---------- Phase 1: Supply Wall + Suit Gear + Upgrade Matrix ---------- */
+function phase1Upgrades(){
+ const E=[];const M=()=>S.matrix,Su=()=>S.suit;
+ const lvl=(id,icon,name,prices,get,set,desc,req,discountable)=>E.push({id,
+  name:()=>`${icon} ${name}`+(get()>0?` (Lv. ${get()})`:''),
+  desc:()=>desc(get()),level:get,max:prices.length,locked:req||null,
+  baseCost:()=>get()>=prices.length?null:prices[get()],
+  cost:()=>get()>=prices.length?null:(discountable?discounted(prices[get()]):prices[get()]),
+  discountable:!!discountable,
+  buy:()=>{set(get()+1);syncCapacity();syncSpeed();applySuitFx();toast(`${name} Lv. ${get()}`)}});
+ /* Supply Wall tools: buy = own+equip; owned = equip free */
+ TOOLS.forEach((t,i)=>{if(i===0)return;E.push({id:'tool'+i,
+  name:()=>`${t.icon} ${t.name}`+(S.tool===i?' (equipped)':S.toolsOwned[i]?' (owned)':''),
+  desc:()=>`Sweep radius ${t.radius}m · rate ${t.rate} dust/s · container ${t.kg} kg base`,
+  level:()=>S.toolsOwned[i]?1:0,max:1,locked:null,
+  baseCost:()=>S.toolsOwned[i]?0:t.cost,
+  cost:()=>S.toolsOwned[i]?0:discounted(t.cost),discountable:true,
+  buy:()=>{S.toolsOwned[i]=true;S.tool=i;syncCapacity();buildTool();toast(`Equipped ${t.name}`)}})});
+ E.push({id:'buildingtool',name:()=>'🛠️ Building Tool'+(S.buildingTool?' (owned)':''),
+  desc:()=>'Unlocks the Build Menu · structures, belts, power, machines, Garage · Build menu arrives in Phase 2',
+  level:()=>S.buildingTool?1:0,max:1,locked:null,
+  baseCost:()=>S.buildingTool?null:50,cost:()=>S.buildingTool?null:50,
+  buy:()=>{S.buildingTool=1;toast('🛠️ Building Tool owned — Build Menu coming in Phase 2')}});
+ /* Suit Gear */
+ lvl('belt','🎒','Tool Belt',[15,60,180,450,1200],()=>Su().belt,v=>Su().belt=v,
+  l=>`Container capacity +${l*10}% → +${Math.min(5,l+1)*10}% · extra pouches for dust capsules`);
+ lvl('lamp','🔦','Helmet Lamp',[60,180,500,1300],()=>Su().lamp,v=>Su().lamp=v,
+  l=>`Headlamp brightness/range Lv. ${l} → ${Math.min(4,l+1)} · lights the dust ahead of you`);
+ lvl('gravboots','🥾','Gravity Boots',[250],()=>Su().grav,v=>Su().grav=v,
+  ()=>'Toggle Earth-like gravity with G · snappier falls, less float');
+ lvl('jetpack','🚀','Forward Jetpack',[300,900,2200],()=>Su().jet,v=>Su().jet=v,
+  l=>`Hold F for forward boost x${(1+l*.35).toFixed(2)} → x${(1+Math.min(3,l+1)*.35).toFixed(2)} speed`);
+ lvl('nvg','🌙','Night Vision Goggles',[350],()=>Su().nvg,v=>Su().nvg=v,
+  ()=>'Toggle night visibility with N · green-brightened view');
+ /* Containers branch */
+ TOOLS.forEach((t,i)=>lvl('container'+i,'🧺',t.name+' Container',t.containerCosts,
+  ()=>S.containers[i],v=>S.containers[i]=v,
+  l=>`${t.name} capacity ${t.kg*[1,2,4,8][l]} kg → ${t.kg*[1,2,4,8][Math.min(3,l+1)]} kg · ${[1,2,4,8][Math.min(3,l+1)]}x base`,
+  null,true));
+ lvl('compactor','🗜️','Dust Compactor',[150,450,1200],()=>M().compactor,v=>M().compactor=v,
+  l=>`All handheld container capacity +${l*15}% → +${Math.min(3,l+1)*15}%`,
+  ()=>S.containers.some(c=>c>=1)?null:'Requires any Container Lv. 1');
+ lvl('autopacker','📦','Auto-Packer',[2000],()=>M().autopacker,v=>M().autopacker=v,
+  ()=>'Auto-packs a full container into a capsule and sells it instantly',
+  ()=>M().compactor>=2?null:'Requires Dust Compactor Lv. 2');
+ /* Cleaning branch */
+ lvl('wideheads','↔️','Wide Heads',[40,140,400],()=>M().wide,v=>M().wide=v,
+  l=>`Sweep width +${l*8}% → +${Math.min(3,l+1)*8}%`);
+ lvl('deepheads','⬇️','Deep Heads',[90,280],()=>M().deep,v=>M().deep=v,
+  l=>`Sweep depth/rate +${l*12}% → +${Math.min(2,l+1)*12}%`,
+  ()=>M().wide>=1?null:'Requires Wide Heads Lv. 1');
+ lvl('longreach','📏','Long Reach',[70,220],()=>M().long,v=>M().long=v,
+  l=>`Sweep reach +${(l*.75).toFixed(2)} m → +${(Math.min(2,l+1)*.75).toFixed(2)} m`,
+  ()=>M().wide>=1?null:'Requires Wide Heads Lv. 1');
+ lvl('surgeheads','⚡','Surge Heads',[1500],()=>M().surge,v=>M().surge=v,
+  ()=>'Sweep width & depth +10% · reach +0.5 m',
+  ()=>(M().wide>=3&&M().deep>=2&&M().long>=2)?null:'Requires Wide Heads 3, Deep Heads 2, Long Reach 2');
+ /* Suit branch */
+ lvl('servo','🦿','Servo Stride',[50,160,450],()=>M().servo,v=>M().servo=v,
+  l=>`Movement speed +${l*7}% → +${Math.min(3,l+1)*7}%`);
+ lvl('leap','🌙','Lunar Leap',[80,250],()=>M().leap,v=>M().leap=v,
+  l=>`Jump height Lv. ${l} → ${Math.min(2,l+1)} · press V to jump`);
+ lvl('exoframe','🦾','Exo Frame',[1200],()=>M().exo,v=>M().exo=v,
+  ()=>'Movement speed +8% · jump +15%',
+  ()=>(M().servo>=3&&M().leap>=2)?null:'Requires Servo Stride 3, Lunar Leap 2');
+ /* Logistics branch */
+ lvl('rapid','⏩','Rapid Transfer',[30,100,300],()=>M().rapid,v=>M().rapid=v,
+  l=>`Dust deposit speed Lv. ${l} → ${Math.min(3,l+1)} · shorter depot cooldown`);
+ lvl('tether','🧲','Capsule Tether',[60,200],()=>M().tether,v=>M().tether=v,
+  l=>`Capsule pickup/deposit range +${l*2} m → +${Math.min(2,l+1)*2} m`);
+ lvl('throwassist','🎯','Throw Assist',[80,240],()=>M().throwA,v=>M().throwA=v,
+  l=>`Throw capsules to the depot from +${l*3} m → +${Math.min(2,l+1)*3} m farther`,
+  ()=>M().tether>=1?null:'Requires Capsule Tether Lv. 1');
+ lvl('expressdock','🚀','Express Dock',[900],()=>M().express,v=>M().express=v,
+  ()=>'Drop-off time -50% at the depot',
+  ()=>(M().rapid>=3&&M().throwA>=1)?null:'Requires Rapid Transfer 3, Throw Assist 1');
+ /* Economy branch */
+ lvl('market','📈','Market Contracts',[120,400,1100],()=>M().market,v=>M().market=v,
+  l=>`Launch payout +${l*6}% → +${Math.min(3,l+1)*6}%`);
+ lvl('supplier','🤝','Supplier Network',[250,700],()=>M().supplier,v=>M().supplier=v,
+  l=>`Cleaning Tool & Container prices -${l*5}% → -${Math.min(2,l+1)*5}%`,
+  ()=>M().market>=1?null:'Requires Market Contracts Lv. 1');
+ lvl('regionbounty','🗺️','Region Bounty',[200,600],()=>M().region,v=>M().region=v,
+  l=>`Bonus +${l*15} → +${Math.min(2,l+1)*15} credits per region cleared`,
+  ()=>M().market>=1?null:'Requires Market Contracts Lv. 1');
+ lvl('exchange','🏦','Lunar Exchange',[2500],()=>M().exchange,v=>M().exchange=v,
+  ()=>'Launch payout +10%',
+  ()=>(M().market>=3&&M().supplier>=2&&M().region>=1)?null:'Requires Market Contracts 3, Supplier Network 2, Region Bounty 1');
+ return E;
+}
+
+const UPGRADES=[...phase1Upgrades(),
  {id:'drone',name:()=>'🛸 Sweeping drone ('+S.drones+'/5)',desc:()=>`Radius ${CONFIG.helper.drone.radius}m · ${CONFIG.helper.drone.rate} dust/s · own ${CONFIG.helper.drone.capacity} storage, sells itself`,
   cost:()=>S.drones>=CONFIG.helper.drone.max?null:CONFIG.helper.drone.cost+S.drones*CONFIG.helper.drone.costStep,buy:()=>{S.drones++;spawnHelpers();toast('Drone deployed')}},
  {id:'robot',name:()=>'🧑‍🚀 Astronaut crew ('+S.robots+'/4)',desc:()=>`Radius ${CONFIG.helper.robot.radius}m · ${CONFIG.helper.robot.rate} dust/s · own ${CONFIG.helper.robot.capacity} storage, sells itself`,
@@ -1048,14 +1189,6 @@ const UPGRADES=[
   desc:()=>`Combo lasts ${comboDecay().toFixed(1)}s → ${(comboDecay()+CONFIG.upgrades.comboup.per).toFixed(1)}s before fading`,
   cost:()=>S.comboLv>=CONFIG.upgrades.comboup.max?null:CONFIG.upgrades.comboup.base+S.comboLv*CONFIG.upgrades.comboup.step,
   buy:()=>{S.comboLv++;toast('Combo keeper installed')}},
- {id:'reach',name:()=>'📏 Long-reach arm ('+S.reachLv+'/'+CONFIG.upgrades.reach.max+')',
-  desc:()=>`Sweep reach ${sweepReach()}m → ${sweepReach()+CONFIG.upgrades.reach.per}m · sweep where you look, from farther`,
-  cost:()=>S.reachLv>=CONFIG.upgrades.reach.max?null:CONFIG.upgrades.reach.base+S.reachLv*CONFIG.upgrades.reach.step,
-  buy:()=>{S.reachLv++;toast('Reach extended')}},
- {id:'sellup',name:()=>'💰 Department contract ('+S.sellLv+'/'+CONFIG.upgrades.sellup.max+')',
-  desc:()=>`Sale value +${Math.round(S.sellLv*CONFIG.upgrades.sellup.per*100)}% → +${Math.round((S.sellLv+1)*CONFIG.upgrades.sellup.per*100)}% on every shipment`,
-  cost:()=>S.sellLv>=CONFIG.upgrades.sellup.max?null:CONFIG.upgrades.sellup.base+S.sellLv*CONFIG.upgrades.sellup.step,
-  buy:()=>{S.sellLv++;toast('Better contract signed')}},
  {id:'magnet',name:()=>'🧲 Dust magnet ('+S.magnetLv+'/'+CONFIG.upgrades.magnet.max+')',
   desc:()=>`Sell and golden-dust collect radius +${S.magnetLv*CONFIG.upgrades.magnet.per}m → +${(S.magnetLv+1)*CONFIG.upgrades.magnet.per}m`,
   cost:()=>S.magnetLv>=CONFIG.upgrades.magnet.max?null:CONFIG.upgrades.magnet.base+S.magnetLv*CONFIG.upgrades.magnet.step,
@@ -1065,10 +1198,15 @@ const UPGRADES=[
   cost:()=>S.beltLv>=CONFIG.upgrades.belt.max?null:CONFIG.upgrades.belt.base+S.beltLv*CONFIG.upgrades.belt.step,
   buy:()=>{S.beltLv++;toast('Conveyor turbocharged')}},
 ];
-const SHOP_CATS=[['Tools',['tool','reach','comboup']],
- ['Your gear',['cap','speed','truckup','magnet']],
+const SHOP_CATS=[['Supply Wall · Tools',['tool1','tool2','tool3','tool4','tool5','buildingtool']],
+ ['Supply Wall · Suit Gear',['belt','lamp','gravboots','jetpack','nvg']],
+ ['Matrix · Containers',['container0','container1','container2','container3','container4','container5','compactor','autopacker']],
+ ['Matrix · Cleaning',['wideheads','deepheads','longreach','surgeheads','comboup']],
+ ['Matrix · Suit',['servo','leap','exoframe']],
+ ['Matrix · Logistics',['rapid','tether','throwassist','expressdock','magnet']],
+ ['Matrix · Economy',['market','supplier','regionbounty','exchange']],
  ['Helpers',['drone','robot','truck','hspeed','hstore']],
- ['Depot and logistics',['auto','fast','depot2','conveyor','belt','sellup']],
+ ['Depot',['auto','fast','depot2','conveyor','belt','truckup']],
  ['Zones and gold',['zone','goldup']]];
 let shopFilter='All',shopQuery='';
 function renderShop(){$('shopCredits').textContent=Math.floor(S.credits);
@@ -1078,22 +1216,25 @@ function renderShop(){$('shopCredits').textContent=Math.floor(S.credits);
  $('shopTabs').querySelectorAll('button[data-tab]').forEach(b=>b.onclick=()=>{
   shopFilter=b.dataset.tab;renderShop()});
  const q=shopQuery.trim().toLowerCase();
- const card=(u,i)=>{const c=u.cost();
+ const card=(u,i)=>{const c=u.cost();const lock=u.locked?u.locked():null;
   const raw=u.name();
   const icon=(raw.match(/^(\S+)\s/)||[])[1]||'';
   const title=icon&&!/^[A-Za-z]/.test(icon)?raw.slice(icon.length+1):raw;
   const desc=u.desc();
   if(q&&!(title+' '+desc).toLowerCase().includes(q))return'';
-  const state=c===null?'maxed':S.credits>=c?'afford':'cant';
-  const label=c===null?'Owned':c+' credits';
+  const state=lock?'locked':c===null?'maxed':S.credits>=c?'afford':'cant';
+  const base=u.baseCost?u.baseCost():null;
+  const label=c===null?'Owned':c===0?'Equip':((u.discountable&&base!==null&&base>c)?`<span class="base-price">${base}</span>`:'')+c+' credits';
+  const pips=u.max?`<div class="level-pips">${Array.from({length:u.max},(_,k)=>`<i class="${k<(u.level?u.level():0)?'on':''}"></i>`).join('')}</div>`:'';
+  const lockHtml=lock?`<span class="lock-reason">🔒 ${lock}</span>`:'';
   const chips=desc.split('·').map(s=>s.trim()).filter(Boolean)
    .map(s=>`<span class="stat-chip">${s}</span>`).join('');
   const need=c!==null&&S.credits<c?`<span class="need">Need ${Math.ceil(c-S.credits)} more</span>`:'';
   return `<article class="item ${state}" data-card="${i}">
    <div class="item-top"><div class="item-icon" aria-hidden="true">${icon&&!/^[A-Za-z]/.test(icon)?icon:'◆'}</div>
-   <div><p class="item-title">${title}</p><div class="stat-chips">${chips}</div></div></div>
+   <div><p class="item-title">${title}</p><div class="stat-chips">${chips}</div>${pips}</div></div>
    <div class="item-foot">${i<10?`<span class="key-hint" aria-hidden="true">${(i+1)%10}</span>`:''}
-   <button data-i="${i}" class="${c===null?'owned':''}" ${c===null||S.credits<c?'disabled':''}>${label}</button>${need}</div></article>`};
+   <button data-i="${i}" class="${c===null?'owned':''}" ${lock||c===null||S.credits<c?'disabled':''}>${label}</button>${lockHtml||need}</div></article>`};
  const html=SHOP_CATS.filter(([cat])=>shopFilter==='All'||cat===shopFilter)
   .map(([cat,ids])=>{
    const cards=ids.map(id=>{const i=UPGRADES.findIndex(u=>u.id===id);return i<0?'':card(UPGRADES[i],i)}).join('');
@@ -1409,11 +1550,11 @@ function ensureGoldCount(){if(NET.role==='guest')return;
  while(goldSpots.length<want)spawnGold()}
 function questTextOld(){
  if(S.ships===0)return '🎯 Quest: fill storage, sell at the depot';
- if(S.tool===0)return '🎯 Quest: earn 40 credits, buy the Hand brush (B)';
+ if(!S.toolsOwned[1])return '🎯 Quest: earn 5 credits, buy the Nail Brush (B)';
  if(!S.drones)return '🎯 Quest: save 400 for your first drone';
  if(!S.robots)return '🎯 Quest: hire an astronaut crewmate (900)';
  if(!S.truck)return '🎯 Quest: buy the automatic sweep truck (2,500)';
- if(S.tool<TOOLS.length-1)return '🎯 Quest: upgrade to the '+TOOLS[S.tool+1].name;
+ if(S.tool<TOOLS.length-1)return '🎯 Quest: upgrade to the '+TOOLS[S.tool+1].name+' ('+TOOLS[S.tool+1].cost+' credits)';
  return '🏆 Quest: clean the whole Moon, legend'}
 function designTick(dt,time){
  if(S.storage<1)comboTimer-=dt;   // timer pauses while carrying a load
@@ -1447,7 +1588,21 @@ function playerAdd(units,valueFactor){
  const w=S.storage+acc;
  S.bankedMult=(S.bankedMult*S.storage+mult*acc)/Math.max(w,.0001);
  S.valueSum=((S.valueSum||S.storage)+acc*valueFactor);
- S.storage=w;return acc}
+ S.storage=w;
+ if(S.matrix.autopacker&&S.storage>=S.capacity-0.001)autoPack();
+ return acc}
+let lastPackToast=0;
+function autoPack(){
+ const sold=Math.floor(S.storage);if(sold<1)return;
+ const avgV=S.storage>0?(S.valueSum||S.storage)/S.storage:1;
+ if(NET.role==='guest'){coopSend({t:'sell',sold,mult:S.bankedMult,avgV});}
+ else{const pay=Math.round(sold*CONFIG.saleValue*S.bankedMult*avgV*saleMult());
+  S.credits+=pay;S.ships++;S.stats.dustSold+=sold;
+  if(performance.now()-lastPackToast>2500){toast(`📦 Auto-Packer: capsule sold ${sold} dust → +${pay} credits`);lastPackToast=performance.now()}
+  save()}
+ S.storage-=sold;S.valueSum=Math.max(0,(S.valueSum||0)-sold*avgV);S.bankedMult=1;combo=0;
+ const el=$('combo');if(el)el.style.opacity=0;hud();
+}
 const depots=[{x:0,z:-6,group:depot}];
 function nearestDepot(x,z){let best=depots[0],bd=1e9;
  for(const d of depots){const dd=Math.hypot(x-d.x,z-d.z);if(dd<bd){bd=dd;best=d}}return best}
@@ -1558,6 +1713,12 @@ if('ontouchstart' in window)document.body.classList.add('touch');
  sweepBtn.addEventListener('pointerdown',e=>{e.preventDefault();ensureAudio();sweeping=true});
  ['pointerup','pointercancel','pointerleave'].forEach(ev=>sweepBtn.addEventListener(ev,()=>sweeping=false));
  $('btnShop').addEventListener('click',()=>toggleShop());
+ $('btnJump').addEventListener('click',()=>tryJump());
+ const jetBtn=$('btnJet');
+ jetBtn.addEventListener('pointerdown',e=>{e.preventDefault();window.__touchJet=true});
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>jetBtn.addEventListener(ev,()=>window.__touchJet=false));
+ $('btnNV').addEventListener('click',()=>{if(S.suit.nvg){S.nvgOn=!S.nvgOn;applySuitFx();toast(S.nvgOn?'🌙 Night vision ON':'🌙 Night vision OFF')}else toast('🌙 Buy Night Vision Goggles first (SHOP)')});
+ $('btnGrav').addEventListener('click',()=>{if(S.suit.grav){S.gravOn=!S.gravOn;toast(S.gravOn?'🥾 Earth-like gravity ON':'🥾 Lunar gravity')}else toast('🥾 Buy Gravity Boots first (SHOP)')});
  $('btnDrive').addEventListener('click',()=>toggleDrive());
 }
 /* ---------- gamepad ---------- */
@@ -1668,18 +1829,18 @@ function zoneCleanedFrac(z){let tot=0,rem=0;
  return tot?1-rem/tot:0}
 /* ---------- objectives (tracked, progress bars, rewards) ---------- */
 const OBJECTIVES=[
- {id:'ship1',label:'Launch your first shipment',target:1,reward:30,get:()=>S.ships},
- {id:'tool1',label:'Buy the Hand brush',target:1,reward:40,get:()=>S.tool>=1?1:0},
- {id:'dust200',label:'Sell 200 dust total',target:200,reward:120,get:()=>S.stats.dustSold},
- {id:'drone1',label:'Deploy a sweeping drone',target:1,reward:150,get:()=>S.drones},
- {id:'crew1',label:'Hire an astronaut crewmate',target:1,reward:250,get:()=>S.robots},
- {id:'zone2',label:'Unlock the Crater Fields',target:1,reward:300,get:()=>S.zonesUnlocked>=2?1:0},
- {id:'clean2',label:'Clean 2% of the Moon',target:2,reward:400,get:()=>cleanedFrac()*100},
- {id:'truck1',label:'Buy the automatic sweep truck',target:1,reward:600,get:()=>S.truck},
- {id:'gold5',label:'Find 5 golden dust patches',target:5,reward:500,get:()=>S.stats.goldFound},
- {id:'zone3',label:'Unlock the Far Highlands',target:1,reward:900,get:()=>S.zonesUnlocked>=3?1:0},
- {id:'clean15',label:'Clean 15% of the Moon',target:15,reward:2000,get:()=>cleanedFrac()*100},
- {id:'clean50',label:'Clean 50% of the Moon',target:50,reward:6000,get:()=>cleanedFrac()*100},
+ {id:'ship1',label:'Launch your first shipment',target:1,reward:5,get:()=>S.ships},
+ {id:'tool1',label:'Buy the Nail Brush',target:1,reward:5,get:()=>S.toolsOwned[1]?1:0},
+ {id:'dust200',label:'Sell 200 dust total',target:200,reward:20,get:()=>S.stats.dustSold},
+ {id:'drone1',label:'Deploy a sweeping drone',target:1,reward:60,get:()=>S.drones},
+ {id:'crew1',label:'Hire an astronaut crewmate',target:1,reward:100,get:()=>S.robots},
+ {id:'zone2',label:'Unlock the Crater Fields',target:1,reward:120,get:()=>S.zonesUnlocked>=2?1:0},
+ {id:'clean2',label:'Clean 2% of the Moon',target:2,reward:160,get:()=>cleanedFrac()*100},
+ {id:'truck1',label:'Buy the automatic sweep truck',target:1,reward:250,get:()=>S.truck},
+ {id:'gold5',label:'Find 5 golden dust patches',target:5,reward:80,get:()=>S.stats.goldFound},
+ {id:'zone3',label:'Unlock the Far Highlands',target:1,reward:350,get:()=>S.zonesUnlocked>=3?1:0},
+ {id:'clean15',label:'Clean 15% of the Moon',target:15,reward:800,get:()=>cleanedFrac()*100},
+ {id:'clean50',label:'Clean 50% of the Moon',target:50,reward:2000,get:()=>cleanedFrac()*100},
 ];
 let objectiveTickAcc=0;
 function objectivesTick(dt){
@@ -1699,8 +1860,8 @@ function objectivesTick(dt){
  /* zone finish rewards */
  for(let z=0;z<S.zonesUnlocked;z++){
   if(!S.zonesRewarded.includes(z)&&zoneCleanedFrac(z)>=.95){
-   S.zonesRewarded.push(z);S.credits+=CONFIG.zones[z].reward;
-   toast(`🗺️ ${CONFIG.zones[z].name} finished! +${CONFIG.zones[z].reward} credits`);coopEventToast(`🗺️ ${CONFIG.zones[z].name} finished! +${CONFIG.zones[z].reward} credits`);
+   S.zonesRewarded.push(z);const zr=CONFIG.zones[z].reward+S.matrix.region*15;S.credits+=zr;
+   toast(`🗺️ ${CONFIG.zones[z].name} finished! +${zr} credits`);coopEventToast(`🗺️ ${CONFIG.zones[z].name} finished! +${zr} credits`);
    blip(880,.2,'triangle',.08);save();hud()}}
  /* ending: 100% cleared -> "Do you want to go home?" */
  if(S.started&&!S.ended&&!S.endingResolved&&cleanedFrac()>=.999)showEndingChoice();
@@ -1846,8 +2007,8 @@ function applyDeltaToGrid(grid,cells){let change=0;
 function validateSweep(it,tool,WORLD){
  if(!it||typeof it.x!=='number'||typeof it.z!=='number')return null;
  if(Math.hypot(it.x,it.z)>WORLD/2)return null;
- const radius=Math.min(Math.max(+it.radius||0,0),tool.radius+1.5);
- const rate=Math.min(Math.max(+it.rate||0,0),tool.rate*1.25);
+ const radius=Math.min(Math.max(+it.radius||0,0),tool.radius+2.5);
+ const rate=Math.min(Math.max(+it.rate||0,0),tool.rate*1.6);
  const dt=Math.min(Math.max(+it.dt||0,0),0.6);
  if(radius<=0||rate<=0||dt<=0)return null;
  return{x:it.x,z:it.z,radius,rate,dt,
@@ -1857,7 +2018,8 @@ function validateSweep(it,tool,WORLD){
 
 const SHARED_FIELDS=['credits','tool','capacity','speed','drones','robots','truck','zonesUnlocked',
  'depotAuto','depotFast','extraDepots','conveyor','truckUp','ngPlus','milestone','ships','ended',
- 'hspeedLv','hstoreLv','goldLv','comboLv','reachLv','sellLv','magnetLv','beltLv','rocketGone'];
+ 'hspeedLv','hstoreLv','goldLv','comboLv','reachLv','sellLv','magnetLv','beltLv','rocketGone',
+ 'phase1','toolsOwned','containers','buildingTool','suit','matrix'];
 function sharedState(){const o={};SHARED_FIELDS.forEach(k=>o[k]=S[k]);
  o.objectivesClaimed=[...S.objectivesClaimed];o.zonesRewarded=[...S.zonesRewarded];
  o.stats={...S.stats};return o}
@@ -1866,7 +2028,7 @@ function applySharedState(o){if(!o)return;
  if(o.objectivesClaimed)S.objectivesClaimed=o.objectivesClaimed;
  if(o.zonesRewarded)S.zonesRewarded=o.zonesRewarded;
  if(o.stats)S.stats=Object.assign(S.stats,o.stats);
- milestone=S.milestone||0;
+ milestone=S.milestone||0;syncCapacity();syncSpeed();applySuitFx();
  buildTool();buildExtraDepots();if(S.conveyor)buildConveyor();applyRocketGone();ensureGoldCount();
  if(conveyorGroup)conveyorGroup.visible=!!S.conveyor;
  hud();if(!$('shop').hidden)renderShop()}
@@ -1890,7 +2052,8 @@ function coopFullSync(){if(NET.role!=='host')return;
 function attemptBuy(u){
  if(NET.role==='guest'){coopSend({t:'buy',id:u.id});toast('🛒 Purchase requested…');return}
  const c=u.cost();if(c===null||S.credits<c)return;
- S.credits-=c;u.buy();save();hud();renderShop();blip(990,.1,'triangle',.06);
+ if(u.locked&&u.locked()){toast('🔒 '+u.locked());return}
+ S.credits-=c;u.buy();syncCapacity();syncSpeed();save();hud();renderShop();blip(990,.1,'triangle',.06);
  if(NET.role==='host'){coopSendAll({t:'state',state:sharedState(),gold:goldList()});
   coopEventToast(`🛒 ${NET.myName} bought an upgrade`)}}
 function queueSweepIntent(x,z,radius,rate,dt,shape,heading){
@@ -1978,8 +2141,8 @@ function handleGuestMessage(conn,m){
  if(m.t==='buy'){
   const u=UPGRADES.find(x=>x.id===m.id);if(!u)return;
   const c=u.cost();
-  if(c===null||S.credits<c){try{conn.send({t:'toast',msg:'🛒 Not enough shared credits (or maxed)'})}catch(e){}return}
-  S.credits-=c;u.buy();save();hud();if(!$('shop').hidden)renderShop();
+  if(c===null||S.credits<c||(u.locked&&u.locked())){try{conn.send({t:'toast',msg:u.locked&&u.locked()?'🔒 '+u.locked():'🛒 Not enough shared credits (or maxed)'})}catch(e){}return}
+  S.credits-=c;u.buy();syncCapacity();syncSpeed();save();hud();if(!$('shop').hidden)renderShop();
   coopSendAll({t:'state',state:sharedState(),gold:goldList()});
   coopEventToast(`🛒 ${r?r.name:'A guest'} bought an upgrade`);
   toast(`🛒 ${r?r.name:'A guest'} bought an upgrade`);return}
@@ -2142,7 +2305,15 @@ function restoreSolo(){
  Object.assign(S,{credits:0,storage:0,capacity:CONFIG.storage.start,tool:0,speed:7,ships:0,
   drones:0,robots:0,truck:0,milestone:0,bankedMult:1,zonesUnlocked:1,depotAuto:0,depotFast:0,
   extraDepots:0,conveyor:0,truckUp:0,ngPlus:0,hspeedLv:0,hstoreLv:0,goldLv:0,comboLv:0,reachLv:0,sellLv:0,magnetLv:0,beltLv:0,endingResolved:false,rocketGone:false,objectivesClaimed:[],zonesRewarded:[],
-  stats:{playTime:0,dustSold:0,helperShips:0,goldFound:0},ended:false,valueSum:0},b);
+  stats:{playTime:0,dustSold:0,helperShips:0,goldFound:0},ended:false,valueSum:0,
+  phase1:true,toolsOwned:[true,false,false,false,false,false],containers:[0,0,0,0,0,0],buildingTool:0,
+  suit:{belt:0,lamp:0,grav:0,jet:0,nvg:0},gravOn:false,nvgOn:false,
+  matrix:{compactor:0,autopacker:0,wide:0,deep:0,long:0,surge:0,servo:0,leap:0,exo:0,rapid:0,tether:0,throwA:0,express:0,market:0,supplier:0,region:0,exchange:0}},b);
+ S.suit=Object.assign({belt:0,lamp:0,grav:0,jet:0,nvg:0},S.suit||{});
+ S.matrix=Object.assign({compactor:0,autopacker:0,wide:0,deep:0,long:0,surge:0,servo:0,leap:0,exo:0,rapid:0,tether:0,throwA:0,express:0,market:0,supplier:0,region:0,exchange:0},S.matrix||{});
+ if(!Array.isArray(S.toolsOwned))S.toolsOwned=[true,false,false,false,false,false];
+ if(!Array.isArray(S.containers))S.containers=[0,0,0,0,0,0];
+ syncCapacity();syncSpeed();applySuitFx();buildTool();
  S.settings=keepSettings;S.started=true;
  milestone=S.milestone||0;combo=0;
  if(S.dustGrid&&loadGrid(S.dustGrid))repaintDust();
@@ -2238,9 +2409,13 @@ updateCoopBar();
 
 /* ---------- gameplay ---------- */
 const clock=new THREE.Clock();let sellCooldown=0,bobT=0;
+let jumpY=0,jumpVy=0;
+function tryJump(){if(!S.started||driving||jumpY>0||!$('shop').hidden)return;
+ const leap=1+S.matrix.leap*.15+(S.matrix.exo?.15:0);
+ jumpVy=(S.gravOn?6.4:4.3)*leap;blip(320,.12,'sine',.03)}
 function sweepAt(x,z,dt){
  const t=TOOLS[S.tool];
- const gained=sweepArea(x,z,t.radius,t.rate,dt,t.shape||'circle',yaw,playerAdd);
+ const gained=sweepArea(x,z,effRadius(),effRate(),dt,t.shape||'circle',yaw,playerAdd);
  if(gained>0)puff(x,z,3);
  return gained;
 }
@@ -2248,7 +2423,8 @@ function animate(){
  requestAnimationFrame(animate);
  const rawDt=Math.min(clock.getDelta(),.05),dt=paused?0:rawDt,time=clock.elapsedTime;
  /* movement */
- const sp=S.speed*((keys.ShiftLeft||keys.ShiftRight||Math.hypot(touchMove.x,touchMove.y)>.92)?1.65:1);
+ const jetting=!!(S.suit.jet&&(keys.KeyF||window.__touchJet)&&S.started&&!driving);
+ const sp=S.speed*((keys.ShiftLeft||keys.ShiftRight||Math.hypot(touchMove.x,touchMove.y)>.92)?1.65:1)*(jetting?(1+S.suit.jet*.35):1);
  let f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
  if(!driving&&(touchMove.x||touchMove.y)){f=-touchMove.y;s=touchMove.x}
  if(S.started&&$('shop').hidden&&(f||s)){const sin=Math.sin(yaw),cos=Math.cos(yaw);
@@ -2256,13 +2432,15 @@ function animate(){
   camera.position.z+=(-cos*f-sin*s)*sp*dt/Math.max(1,Math.hypot(f,s));
   resolveCollisions(camera.position,.7);
   bobT+=dt*sp*1.4;footstepTick(dt,sp)}
- if(!driving)camera.position.y=1.7+Math.sin(bobT)*.045;
+ if(jumpY>0||jumpVy>0){jumpVy-=(S.gravOn?9.8:3.2)*dt;jumpY+=jumpVy*dt;if(jumpY<=0){jumpY=0;jumpVy=0}}
+ if(!driving)camera.position.y=1.7+jumpY+Math.sin(bobT)*.045;
+ if(jetting&&Math.random()<dt*22)puff(camera.position.x,camera.position.z,2);
  if(!driving){camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
   const tr=window.__trauma||0; /* trauma shake: summed sines, decays in real time */
   if(tr>0){window.__trauma=Math.max(0,tr-rawDt*1.5);const sh=tr*tr*.028;
    camera.rotation.z=Math.sin(time*47)*sh;camera.rotation.x+=Math.sin(time*39+1.3)*sh*.7}
   else camera.rotation.z=0;
-  const targetFov=(keys.ShiftLeft||keys.ShiftRight)&&(f||s)?76.5:72; /* sprint FOV kick */
+  const targetFov=((keys.ShiftLeft||keys.ShiftRight)&&(f||s))||jetting?76.5:72; /* sprint FOV kick */
   if(Math.abs(camera.fov-targetFov)>.05){camera.fov+=(targetFov-camera.fov)*Math.min(1,rawDt*7);camera.updateProjectionMatrix()}}
  /* sweeping: point on ground in front */
  const active=!driving&&sweeping&&S.started&&$('shop').hidden&&S.storage<S.capacity;
@@ -2270,14 +2448,14 @@ function animate(){
  const aim=aimPoint();
  sweepRing.visible=S.started&&!driving&&$('shop').hidden;
  sweepRing.position.x=aim.x;sweepRing.position.z=aim.z;
- {const rr=TOOLS[S.tool].radius;sweepRing.scale.set(rr,rr,1);
+ {const rr=effRadius();sweepRing.scale.set(rr,rr,1);
   sweepRing.material.opacity=active?.95:.35}
  if(active){const gx=aim.x,gz=aim.z;
   const gained=sweepAt(gx,gz,dt);hud();checkGold(gx,gz);
-  if(NET.role==='guest')queueSweepIntent(gx,gz,TOOLS[S.tool].radius,TOOLS[S.tool].rate,dt,TOOLS[S.tool].shape||'circle',yaw);
+  if(NET.role==='guest')queueSweepIntent(gx,gz,effRadius(),effRate(),dt,TOOLS[S.tool].shape||'circle',yaw);
   if(gained>0){combo+=dt*7;comboTimer=comboDecay();
    if(combo>=10){$('combo').textContent='🔥 x'+Math.min(5,1+Math.floor(combo/18))+' combo';$('combo').style.opacity=1}
-   if(Math.random()<dt*3)blip(420+Math.min(combo*6,420),.05,'sine',.018)}sweepRing.visible=true;sweepRing.position.x=gx;sweepRing.position.z=gz;const rr=TOOLS[S.tool].radius;sweepRing.scale.set(rr,rr,1);
+   if(Math.random()<dt*3)blip(420+Math.min(combo*6,420),.05,'sine',.018)}sweepRing.visible=true;sweepRing.position.x=gx;sweepRing.position.z=gz;const rr=effRadius();sweepRing.scale.set(rr,rr,1);
   const tAnim=TOOLS[S.tool].sound;
   toolGroup.rotation.x=.5+Math.sin(time*(tAnim==='scrub'?14:6))*(tAnim==='scrub'?.16:.05);
   toolGroup.position.x=.42+Math.sin(time*14)*.05;
@@ -2287,17 +2465,17 @@ function animate(){
  const sellPos=driving?manualTruck.position:camera.position;
  const nearDep=nearestDepot(sellPos.x,sellPos.z);
  const dd=Math.hypot(sellPos.x-nearDep.x,sellPos.z-nearDep.z);
- const sellR=(S.depotAuto?CONFIG.depot.autoCollectRadius:CONFIG.depot.sellRadius)+S.magnetLv*CONFIG.upgrades.magnet.per;
+ const sellR=(S.depotAuto?CONFIG.depot.autoCollectRadius:CONFIG.depot.sellRadius)+S.magnetLv*CONFIG.upgrades.magnet.per+S.matrix.tether*2+S.matrix.throwA*3;
  if(NET.role==='guest'&&dd<sellR&&S.storage>=1&&sellCooldown<=0){
   const sold=Math.floor(S.storage),avgV=S.storage>0?(S.valueSum||S.storage)/S.storage:1;
   coopSend({t:'sell',sold,mult:S.bankedMult,avgV});
   S.storage-=sold;S.valueSum=Math.max(0,(S.valueSum||0)-sold*avgV);S.bankedMult=1;combo=0;$('combo').style.opacity=0;
-  sellCooldown=CONFIG.depot.cooldown/(S.depotFast?2.5:1);
+  sellCooldown=CONFIG.depot.cooldown/(S.depotFast?2.5:1)/(1+S.matrix.rapid*.35)/(S.matrix.express?2:1);
   launchRocket(nearDep);hud();toast(`🚀 Shipment sent: ${sold} dust (host confirming…)`);
   blip(740,.15,'triangle',.07);
  }else if(dd<sellR&&S.storage>=1&&sellCooldown<=0){
   const sold=Math.floor(S.storage),mult=S.bankedMult,avgV=S.storage>0?(S.valueSum||S.storage)/S.storage:1,pay=Math.round(sold*CONFIG.saleValue*mult*avgV*saleMult());
-  S.credits+=pay;S.storage-=sold;S.valueSum=Math.max(0,(S.valueSum||0)-sold*avgV);S.bankedMult=1;combo=0;$('combo').style.opacity=0;S.ships++;S.stats.dustSold+=sold;sellCooldown=CONFIG.depot.cooldown/(S.depotFast?2.5:1);launchRocket(nearDep);save();hud();
+  S.credits+=pay;S.storage-=sold;S.valueSum=Math.max(0,(S.valueSum||0)-sold*avgV);S.bankedMult=1;combo=0;$('combo').style.opacity=0;S.ships++;S.stats.dustSold+=sold;sellCooldown=CONFIG.depot.cooldown/(S.depotFast?2.5:1)/(1+S.matrix.rapid*.35)/(S.matrix.express?2:1);launchRocket(nearDep);save();hud();
   toast(`🚀 Shipment launched: ${sold} dust → +${pay} credits${mult>1.05?' (banked combo x'+mult.toFixed(1)+'!)':''}`);blip(740,.15,'triangle',.07);setTimeout(()=>blip(990,.18,'triangle',.07),110);
   puff(depot.position.x,depot.position.z,26);
  }
@@ -2324,5 +2502,5 @@ function animate(){
  renderer.render(scene,camera);
 }
 hud();applySettings();animate();
-if(S.credits>0||S.tool>0)toast('Welcome back, sweeper. Progress restored. [motm-v2] [motm-coop] [motm-realistic] [motm-menu-redesign] [motm-spacious-ending]');
+if(S.credits>0||S.tool>0)toast('Welcome back, sweeper. Progress restored. [motm-v2] [motm-coop] [motm-realistic] [motm-menu-redesign] [motm-spacious-ending] [motm-phase1-upgrades]');
 </script></body></html>
