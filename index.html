@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Man on the Moon: sweep the Moon clean</title>
+<title>Man on the Moon: sweep the Moon clean</title><!-- motm-visual-sweepers-style -->
 <script>document.documentElement.classList.add("js")</script>
 <meta name="description" content="A free browser game: you were sent to clean the Moon with a toothbrush. Sweep dust, sell it, upgrade your tools.">
 <style>
@@ -9,13 +9,13 @@
 /* waive 38iii: the orange second line is the game's existing title signature, once in the hero */
 /* answered 29/F24: translucent material over the live scene is the point (apple-design materials); hairline is the material edge */
 :root{
---ink:#05070c;--ink-2:#0a0f18;--paper:#f4f1e8;--paper-dim:#b9c6d8;--regolith:#9aa3b2;
---accent:#ffb02e;--accent-deep:#f59e1b;--accent-ink:#1a1200;--earth:#57c7ff;--earth-deep:#1c5f8f;--earth-ink:#04141f;
---panel:rgba(8,11,17,.78);--sheet-a:rgba(16,24,38,.88);--sheet-b:rgba(5,8,13,.94);
+--ink:#07122b;--ink-2:#0b1a3a;--paper:#ffffff;--paper-dim:#c7d7f2;--regolith:#a9bcd8;
+--accent:#ff8a1e;--accent-deep:#f97316;--accent-ink:#1a1200;--earth:#57c7ff;--earth-deep:#1c5f8f;--earth-ink:#04141f;
+--panel:rgba(10,24,52,.78);--sheet-a:rgba(18,38,78,.88);--sheet-b:rgba(7,18,43,.94);
 --card:rgba(160,190,220,.06);--card-hover:rgba(160,190,220,.11);--line:rgba(200,216,235,.18);
 --line-strong:rgba(200,216,235,.34);--scrim:rgba(3,5,9,.52);--field:rgba(244,241,232,.08);
 --shadow:rgba(0,0,0,.62);--shadow-soft:rgba(0,0,0,.42);--glow:rgba(245,158,27,.30);
---edge:rgba(255,255,255,.09);--vignette:rgba(0,0,0,.62);--cross:rgba(220,235,250,.78);
+--edge:rgba(255,255,255,.09);--vignette:rgba(4,10,30,.38);--cross:rgba(220,235,250,.78);
 --bar-track:rgba(160,190,220,.14);--disabled-bg:rgba(160,190,220,.10);--disabled-ink:#7d8aa0;
 --danger:#ff8a7a;--danger-line:rgba(255,138,122,.5);--select-bg:#16202f;--stick-bg:rgba(13,17,26,.5);
 --knob:rgba(244,241,232,.88);--sweep-bg:rgba(255,176,46,.88);--map-bg:rgba(10,14,22,.74);
@@ -419,19 +419,19 @@ const dirtyCells=new Set();
 /* ---------- scene ---------- */
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;renderer.outputColorSpace=THREE.SRGBColorSpace;$('game').appendChild(renderer.domElement);
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x000000);scene.fog=new THREE.Fog(0x070a10,170,720); /* vacuum: near-black sky, fog only for depth */
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;renderer.outputColorSpace=THREE.SRGBColorSpace;$('game').appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x061233);scene.fog=new THREE.Fog(0x10224d,190,760); /* deep navy star sky, bright stylized daylight */
 {const skyGeo=new THREE.SphereGeometry(480,32,18);
  const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,
-  uniforms:{top:{value:new THREE.Color(0x000000)},mid:{value:new THREE.Color(0x02040a)},bot:{value:new THREE.Color(0x0a1018)}},
+  uniforms:{top:{value:new THREE.Color(0x02061f)},mid:{value:new THREE.Color(0x0a1e4d)},bot:{value:new THREE.Color(0x2a4a86)}},
   vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:'uniform vec3 top;uniform vec3 mid;uniform vec3 bot;varying vec3 vP;void main(){float h=normalize(vP).y;vec3 c=h>0.18?mix(mid,top,smoothstep(0.18,0.65,h)):mix(bot,mid,smoothstep(-0.08,0.18,h));gl_FragColor=vec4(c,1.);}'});
  scene.add(new THREE.Mesh(skyGeo,skyMat));}
 const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,600);
 camera.position.set(0,1.7,14);
-scene.add(new THREE.HemisphereLight(0x8fb6dd,0x3a3d42,.42)); /* earthshine fill only — shadows stay deep like real lunar photos */
+scene.add(new THREE.HemisphereLight(0xcfe4ff,0xe8e0cc,1.05)); /* bright sky fill + warm ground bounce, soft stylized shadows */
 const SUN_DIR=new THREE.Vector3(120,82,46).normalize();
-const sun=new THREE.DirectionalLight(0xfff4e0,3.6);sun.position.copy(SUN_DIR).multiplyScalar(160);sun.castShadow=true;sun.shadow.bias=-0.0004;sun.shadow.normalBias=.35;scene.add(sun.target);
+const sun=new THREE.DirectionalLight(0xfff1d6,3.1);sun.position.copy(SUN_DIR).multiplyScalar(160);sun.castShadow=true;sun.shadow.bias=-0.0004;sun.shadow.normalBias=.35;sun.shadow.radius=5;scene.add(sun.target);
 sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-75;sun.shadow.camera.right=75;sun.shadow.camera.top=75;sun.shadow.camera.bottom=-75;sun.shadow.camera.near=20;sun.shadow.camera.far=340;scene.add(sun);
 
 
@@ -575,18 +575,18 @@ earthAtmo.position.copy(earth.position);scene.add(earthAtmo);
 /* ---------- dusty ground (canvas texture you erase) ---------- */
 const WORLD=440,TEX=2048;
 const dc=document.createElement('canvas');dc.width=dc.height=TEX;const dx=dc.getContext('2d');
-dx.fillStyle='#565b66';dx.fillRect(0,0,TEX,TEX); /* swept = darker compacted regolith */
-for(let i=0;i<42000;i++){const g=62+Math.random()*52|0;dx.fillStyle=`rgb(${g},${g+3},${g+10})`;dx.fillRect(Math.random()*TEX,Math.random()*TEX,2.4,2.4)}
-for(let i=0;i<70;i++){const x=Math.random()*TEX,y=Math.random()*TEX,r=8+Math.random()*30;const gr=dx.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(70,72,80,.55)');gr.addColorStop(.8,'rgba(105,108,115,.25)');gr.addColorStop(1,'rgba(105,108,115,0)');dx.fillStyle=gr;dx.beginPath();dx.arc(x,y,r,0,7);dx.fill()}
+dx.fillStyle='#e9edf6';dx.fillRect(0,0,TEX,TEX); /* swept = bright smooth cleaned surface */
+for(let i=0;i<16000;i++){const g=205+Math.random()*40|0;dx.fillStyle=`rgb(${g},${g+4},${g+14})`;dx.fillRect(Math.random()*TEX,Math.random()*TEX,2.4,2.4)}
+for(let i=0;i<70;i++){const x=Math.random()*TEX,y=Math.random()*TEX,r=8+Math.random()*30;const gr=dx.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(178,188,208,.35)');gr.addColorStop(.8,'rgba(205,213,230,.18)');gr.addColorStop(1,'rgba(205,213,230,0)');dx.fillStyle=gr;dx.beginPath();dx.arc(x,y,r,0,7);dx.fill()}
 for(let i=0;i<2600;i++){const x=Math.random()*TEX,y=Math.random()*TEX,r=1.5+Math.random()*4;
- dx.fillStyle='rgba(96,102,116,.5)';dx.beginPath();dx.ellipse(x,y,r,r*.62,Math.random()*3,0,7);dx.fill();
- dx.fillStyle='rgba(150,156,168,.35)';dx.beginPath();dx.ellipse(x-r*.25,y-r*.3,r*.55,r*.34,0,0,7);dx.fill()}
+ dx.fillStyle='rgba(170,180,200,.4)';dx.beginPath();dx.ellipse(x,y,r,r*.62,Math.random()*3,0,7);dx.fill();
+ dx.fillStyle='rgba(255,255,255,.5)';dx.beginPath();dx.ellipse(x-r*.25,y-r*.3,r*.55,r*.34,0,0,7);dx.fill()}
 dx.strokeStyle='rgba(214,168,74,.4)';dx.lineWidth=3;
 [-.28,0,.28].forEach(f=>{dx.beginPath();dx.moveTo(TEX*(.5+f),0);dx.lineTo(TEX*(.5+f),TEX);dx.stroke()});
 /* dust layer on top: darker, erased by sweeping */
 const dustC=document.createElement('canvas');dustC.width=dustC.height=TEX;const ux=dustC.getContext('2d');
-ux.fillStyle='rgba(216,204,178,.96)';ux.fillRect(0,0,TEX,TEX); /* fine pale-grey dust layer */
-for(let i=0;i<46000;i++){const g=178+Math.random()*58|0;ux.fillStyle=`rgba(${g},${g-12},${g-38},.9)`;ux.fillRect(Math.random()*TEX,Math.random()*TEX,2.6,2.6)}
+ux.fillStyle='rgba(214,192,152,.97)';ux.fillRect(0,0,TEX,TEX); /* warm cream-tan dust layer, clearly unlike cleaned ground */
+for(let i=0;i<52000;i++){const g=168+Math.random()*70|0;ux.fillStyle=`rgba(${g},${g-22},${g-58},.92)`;ux.fillRect(Math.random()*TEX,Math.random()*TEX,2.6,2.6)}
 const groundTex=new THREE.CanvasTexture(dc);groundTex.anisotropy=renderer.capabilities.getMaxAnisotropy();groundTex.colorSpace=THREE.SRGBColorSpace;
 const _gN=TEXS.regolithN.clone();_gN.needsUpdate=true;_gN.repeat.set(90,90);
 const _gR=TEXS.regolithR.clone();_gR.needsUpdate=true;_gR.repeat.set(90,90);
@@ -625,7 +625,7 @@ if(S.dustGrid)loadGrid(S.dustGrid);
 /* repaint the visual dust canvas from the grid (after load / NG+) */
 function repaintDust(){ux.clearRect(0,0,TEX,TEX);const px=TEX/GRID;
  for(let gy=0;gy<GRID;gy++)for(let gx=0;gx<GRID;gx++){const v=dustGrid[gy*GRID+gx];
-  if(v<=0.01)continue;ux.fillStyle=`rgba(216,204,178,${(.95*v).toFixed(3)})`;
+  if(v<=0.01)continue;ux.fillStyle=`rgba(212,190,150,${(.97*v).toFixed(3)})`;
   ux.fillRect(gx*px,gy*px,px+1,px+1)}
  dustDirty=true}
 if(S.dustGrid)repaintDust();
@@ -812,15 +812,15 @@ for(let i=0;i<120;i++){let x=0,z=0,s=.4+Math.random()*2.6,tries=0;
  rock.position.set(x,s*.35,z);rock.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3);
  rock.castShadow=rock.receiveShadow=true;scene.add(rock);if(s>1.5)addCollider(x,z,s*.85,true);else if(s>0.85)addCollider(x,z,s*.85,false)} /* tiny rocks don't block helpers */
 for(let i=0;i<14;i++){const a=i/14*Math.PI*2+Math.random()*.3;
- const hill=new THREE.Mesh(new THREE.SphereGeometry(30+Math.random()*24,28,18),new THREE.MeshStandardMaterial({map:TEXS.regolith,color:0x9aa0ab,roughness:1,envMapIntensity:.12}));hill.scale.y=.34+Math.random()*.16;
+ const hill=new THREE.Mesh(new THREE.SphereGeometry(30+Math.random()*24,28,18),new THREE.MeshStandardMaterial({map:TEXS.regolith,color:0xd6dbe8,roughness:1,envMapIntensity:.12}));hill.scale.y=.34+Math.random()*.16;
  hill.position.set(Math.cos(a)*285,0,Math.sin(a)*285);hill.scale.x=hill.scale.z=1.9;scene.add(hill)}
 
 
 /* ---------- mountains ---------- */
 {
- const rockA=new THREE.MeshStandardMaterial({map:TEXS.regolith,color:0xa6abb6,roughness:1,envMapIntensity:.12});
- const rockB=new THREE.MeshStandardMaterial({map:TEXS.regolith,color:0x878d99,roughness:1,envMapIntensity:.12});
- const snow=new THREE.MeshStandardMaterial({map:TEXS.regolith,color:0xc9ced8,roughness:.95,envMapIntensity:.15}); /* pale highland regolith, no snow on the Moon */
+ const rockA=new THREE.MeshStandardMaterial({map:TEXS.regolith,color:0xcdd4e2,roughness:1,envMapIntensity:.12});
+ const rockB=new THREE.MeshStandardMaterial({map:TEXS.regolith,color:0xb4bccd,roughness:1,envMapIntensity:.12});
+ const snow=new THREE.MeshStandardMaterial({map:TEXS.regolith,color:0xe8ecf4,roughness:.95,envMapIntensity:.15}); /* pale highland regolith, no snow on the Moon */
  function mountain(x,z,hgt,rad){
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=Math.random()*Math.PI;
   const dome=new THREE.Mesh(new THREE.SphereGeometry(rad,30,20),Math.random()<.5?rockA:rockB);
@@ -844,7 +844,7 @@ for(let i=0;i<14;i++){const a=i/14*Math.PI*2+Math.random()*.3;
 
 /* scattered pebbles: one InstancedMesh (1 draw call), hidden on Low */
 {const peb=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.16,0),
-  new THREE.MeshStandardMaterial({map:TEXS.regolith,color:0xa8adb8,roughness:1,flatShading:true,envMapIntensity:.15}),1700);
+  new THREE.MeshStandardMaterial({map:TEXS.regolith,color:0xd0d7e4,roughness:1,flatShading:true,envMapIntensity:.15}),1700);
  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3();
  for(let i=0;i<1700;i++){const a=Math.random()*Math.PI*2,r=28+Math.pow(Math.random(),.7)*182,s=.35+Math.random()*1.7; /* pebbles out of the plaza */
   e.set(Math.random()*3,Math.random()*3,Math.random()*3);q.setFromEuler(e);
@@ -939,54 +939,89 @@ flag.position.set(10.58,2.25,8);scene.add(flag);
   addCollider(x,z,.45,false)}); /* poles never trap helpers */
 }
 
-/* ---------- tool viewmodel ---------- */
+/* ---------- tool viewmodel: each of the 6 tools looks clearly different in first person ---------- */
 const toolGroup=new THREE.Group();camera.add(toolGroup);scene.add(camera);
-toolGroup.position.set(.42,-.42,-.75);toolGroup.rotation.set(.5,-.25,.1);
-let toolMesh=null;
-let toolAnim=null;
+let toolMesh=null,toolAnim=null,toolBase={x:.4,y:-.4,z:-.8,rx:.45,ry:-.2,amp:.1,freq:12};
+/* per-tool frame presence: bigger tools sit lower/closer and sweep wider */
+const TOOL_VIEW=[
+ {x:.34,y:-.34,z:-.62,rx:.55,ry:-.3,amp:.06,freq:16},   /* toothbrush: small, quick scrub */
+ {x:.36,y:-.38,z:-.66,rx:.5,ry:-.25,amp:.09,freq:14},   /* nail brush */
+ {x:.38,y:-.4,z:-.7,rx:.48,ry:-.22,amp:.12,freq:12},    /* hand brush */
+ {x:.4,y:-.44,z:-.78,rx:.42,ry:-.18,amp:.16,freq:9},    /* household broom: long handle */
+ {x:.38,y:-.46,z:-.84,rx:.4,ry:-.14,amp:.2,freq:8},     /* wide broom */
+ {x:.34,y:-.48,z:-.9,rx:.38,ry:-.1,amp:.24,freq:7},     /* extra wide: spans the view */
+];
 function buildTool(){
- if(toolMesh)toolGroup.remove(toolMesh);
- toolMesh=new THREE.Group();toolAnim=null;const t=S.tool;
- const M=(c,r=.6)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:r<.45?.55:.05,envMapIntensity:.8});
+ if(toolMesh){toolGroup.remove(toolMesh);toolMesh.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
+ toolMesh=new THREE.Group();toolAnim=null;const t=Math.max(0,Math.min(5,S.tool|0));
+ toolBase=TOOL_VIEW[t];
+ toolGroup.position.set(toolBase.x,toolBase.y,toolBase.z);
+ toolGroup.rotation.set(toolBase.rx,toolBase.ry,.06);
+ const M=(c,r=.55)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:.08,envMapIntensity:.9});
  const add=(mesh,x=0,y=0,z=0)=>{mesh.position.set(x,y,z);toolMesh.add(mesh);return mesh};
- if(t===0){ /* toothbrush */
-  const hnd=add(new THREE.Mesh(new THREE.CylinderGeometry(.016,.02,.5,8),M(0x2f6fd6,.4)));hnd.rotation.x=1.2;
-  add(new THREE.Mesh(new THREE.BoxGeometry(.055,.035,.13),M(0xf4f6f8,.4)),0,-.2,-.24);
-  add(new THREE.Mesh(new THREE.BoxGeometry(.05,.045,.11),M(0x9fd8ff,.9)),0,-.245,-.24);
- }else if(t===1||t===2){ /* nail / hand brush */
-  const hnd=add(new THREE.Mesh(new THREE.CylinderGeometry(.025,.03,.55,8),M(0x8a5a33,.6)));hnd.rotation.x=1.15;
-  const bw=t===1?.15:.24;add(new THREE.Mesh(new THREE.BoxGeometry(bw,.05,.15),M(0xe8b13c,.6)),0,-.23,-.26);
-  add(new THREE.Mesh(new THREE.BoxGeometry(bw,.08,.13),M(0xff8c1a,.95)),0,-.29,-.26);
- }else if(t>=3){ /* household / wide / extra wide broom */
-  const hnd=add(new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.85,8),M(0x6b7280,.5)));hnd.rotation.x=1.05;hnd.position.y=.08;
-  const bw2=[.4,.62,.86][t-3];add(new THREE.Mesh(new THREE.BoxGeometry(bw2,.06,.14),M(0x39414e,.5)),0,-.28,-.3);
-  add(new THREE.Mesh(new THREE.BoxGeometry(bw2,.1,.12),M(0xff8c1a,.95)),0,-.35,-.3);
- }else if(t===3){ /* vacuum: hose + canister + nozzle */
-  const can=add(new THREE.Mesh(new THREE.CylinderGeometry(.13,.15,.34,14),M(0x2f6fd6,.4)),.16,-.18,.05);
-  const hose=add(new THREE.Mesh(new THREE.TorusGeometry(.22,.032,8,20,Math.PI*1.2),M(0x232a35,.7)),.02,-.12,-.1);
-  hose.rotation.set(.4,.5,1.2);
-  const noz=add(new THREE.Mesh(new THREE.ConeGeometry(.14,.3,14),M(0x39414e,.5)),0,-.3,-.34);noz.rotation.x=-1.9;
-  const glow=add(new THREE.Mesh(new THREE.CircleGeometry(.1,14),new THREE.MeshBasicMaterial({color:0x57c7ff})),0,-.36,-.42);
-  glow.rotation.x=-.6;toolAnim={kind:'pulse',mesh:glow};
- }else if(t===4){ /* lunar sweeper: spinning disc */
-  const hnd=add(new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.7,8),M(0x39414e,.5)));hnd.rotation.x=1.1;
-  const disc=add(new THREE.Mesh(new THREE.CylinderGeometry(.3,.38,.09,22),M(0xff8c1a,.9)),0,-.34,-.34);
-  add(new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.12,14),M(0xf4f6f8,.4)),0,-.26,-.34);
-  toolAnim={kind:'spinY',mesh:disc};
- }else if(t===5){ /* orbital scrubber: floating ring */
-  const ringM=add(new THREE.Mesh(new THREE.TorusGeometry(.26,.045,10,32),M(0x57c7ff,.3)),0,-.24,-.36);
-  ringM.rotation.x=Math.PI/2.3;
-  const core=add(new THREE.Mesh(new THREE.SphereGeometry(.09,14,12),new THREE.MeshBasicMaterial({color:0xbfe9ff})),0,-.24,-.36);
-  toolAnim={kind:'orbit',mesh:ringM,core};
- }else{ /* push sweeper machine */
-  add(new THREE.Mesh(new THREE.BoxGeometry(.52,.34,.62),M(0xf4f6f8,.4)),0,-.22,-.3);
-  add(new THREE.Mesh(new THREE.BoxGeometry(.54,.1,.2),M(0xff7a1a,.5)),0,-.12,-.3);
-  const roller=add(new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,.56,16),M(0xff8c1a,.95)),0,-.42,-.52);
-  roller.rotation.z=Math.PI/2;
-  const hnd=add(new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.6,8),M(0x232a35,.5)),0,.02,.02);hnd.rotation.x=.9;
-  toolAnim={kind:'spinX',mesh:roller};
+ const box=(w,h,d,c,r)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c,r));
+ const cyl=(rt,rb,h,c,r,seg=14)=>new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),M(c,r));
+ /* bristle rows: many thin strands so brushes read as brushes, colour per tool */
+ const bristles=(w,h,d,c,n=14)=>{const g=new THREE.Group();
+  for(let i=0;i<n;i++){const b=new THREE.Mesh(new THREE.BoxGeometry(w/n*.72,h,d),M(c,.95));
+   b.position.x=-w/2+w*(i+.5)/n;b.rotation.z=(i%2?.05:-.05);g.add(b)}return g};
+ /* white astronaut glove gripping the handle */
+ const glove=(x,y,z,s=1)=>{const g=new THREE.Group();
+  const palm=new THREE.Mesh(new THREE.SphereGeometry(.055*s,14,12),M(0xf7f9fc,.7));palm.scale.set(1,.82,1.25);g.add(palm);
+  for(let i=0;i<4;i++){const f=new THREE.Mesh(new THREE.CapsuleGeometry(.016*s,.045*s,4,8),M(0xeef2f8,.7));
+   f.position.set(-.036*s+i*.024*s,-.035*s,-.045*s);f.rotation.x=1.15;g.add(f)}
+  const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.052*s,.058*s,.07*s,14),M(0xff8a1e,.6));
+  cuff.position.set(0,.015*s,.085*s);cuff.rotation.x=1.25;g.add(cuff);
+  g.position.set(x,y,z);toolMesh.add(g);return g};
+ if(t===0){ /* TOOTHBRUSH: tiny thin blue handle, small white head, pale-blue bristles */
+  const hnd=add(cyl(.011,.015,.42,0x1e7fe0,.35),0,-.02,-.05);hnd.rotation.x=1.25;
+  add(box(.028,.02,.05,0xffffff,.4),0,-.155,-.235); /* neck stripe */
+  add(box(.045,.028,.11,0xffffff,.35),0,-.185,-.29); /* head */
+  const br=bristles(.04,.035,.1,0x7fd0ff,5);br.position.set(0,-.215,-.29);toolMesh.add(br);
+  glove(.01,.06,.1,.85);
+ }else if(t===1){ /* NAIL BRUSH: small chunky teal block, short stiff white bristles, no long handle */
+  add(box(.17,.055,.1,0x0fb5ba,.5),0,-.16,-.26); /* block body */
+  add(box(.17,.02,.1,0xffffff,.5),0,-.125,-.26); /* white top stripe */
+  const br=bristles(.16,.05,.085,0xf4f6f8,12);br.position.set(0,-.21,-.26);toolMesh.add(br);
+  const grip=add(cyl(.02,.02,.16,0x0a7d84,.5),0,-.08,-.2);grip.rotation.x=1.1;
+  glove(0,-.03,-.13,1);
+ }else if(t===2){ /* HAND BRUSH: bigger orange block + angled handle, dense orange bristles */
+  add(box(.26,.07,.13,0xff8a1e,.5),0,-.2,-.3);
+  add(box(.26,.025,.13,0xffffff,.5),0,-.155,-.3);
+  const br=bristles(.25,.09,.11,0xffa63d,16);br.position.set(0,-.28,-.3);toolMesh.add(br);
+  const hnd=add(cyl(.022,.026,.34,0x2e4a66,.45),0,-.06,-.16);hnd.rotation.x=1.15;
+  glove(.01,.05,-.02,1.05);
+ }else if(t===3){ /* HOUSEHOLD BROOM: long wooden handle, medium head, straw-tan bristles */
+  const hnd=add(cyl(.02,.02,.95,0xb07a3f,.65),0,.02,-.1);hnd.rotation.x=1.02;
+  add(box(.42,.07,.13,0x2e7d5b,.55),0,-.32,-.38); /* green head block */
+  const br=bristles(.41,.16,.1,0xe3b959,18);br.position.set(0,-.43,-.38);toolMesh.add(br);
+  glove(.01,.16,.14,1.1);glove(-.02,-.08,-.08,1);
+ }else if(t===4){ /* WIDE BROOM: wide orange head, white bar, orange bristles, steel handle */
+  const hnd=add(cyl(.021,.021,1.0,0xd7dee9,.35),0,.03,-.1);hnd.rotation.x=1.0;
+  add(box(.68,.08,.15,0xff8a1e,.45),0,-.34,-.4);
+  add(box(.68,.03,.15,0xffffff,.45),0,-.285,-.4);
+  const br=bristles(.66,.15,.12,0xff9a2e,22);br.position.set(0,-.45,-.4);toolMesh.add(br);
+  add(box(.1,.09,.16,0x2e4a66,.45),0,-.3,-.4); /* centre bracket */
+  glove(.01,.17,.15,1.12);glove(-.02,-.07,-.07,1.02);
+ }else{ /* EXTRA WIDE BROOM: huge teal+orange head spanning the view, twin handles */
+  const h1=add(cyl(.02,.02,1.05,0xd7dee9,.35),-.14,.04,-.1);h1.rotation.x=1.0;h1.rotation.z=.13;
+  const h2=add(cyl(.02,.02,1.05,0xd7dee9,.35),.14,.04,-.1);h2.rotation.x=1.0;h2.rotation.z=-.13;
+  add(box(1.02,.1,.17,0x0fb5ba,.42),0,-.36,-.44); /* teal mega head */
+  add(box(1.02,.035,.17,0xff8a1e,.42),0,-.295,-.44); /* orange stripe */
+  const br=bristles(1.0,.17,.13,0xff9a2e,28);br.position.set(0,-.49,-.44);toolMesh.add(br);
+  add(box(.14,.11,.18,0xffffff,.42),0,-.32,-.44);
+  glove(.16,.18,.16,1.15);glove(-.16,.02,-.02,1.05);
  }
+ /* container canister: grows + changes colour with container level (0=none,1=blue,2=orange,3=teal big) */
+ const cl=(S.containers&&S.containers[t])||0;
+ if(cl>0){const cols=[0,0x1e7fe0,0xff8a1e,0x0fb5ba],sc=[0,.75,1,1.3][cl];
+  const can=add(cyl(.055*sc,.062*sc,.17*sc,cols[cl],.4),.17,-.3,-.12);
+  add(cyl(.058*sc,.058*sc,.03,0xffffff,.4),.17,-.3+.1*sc,-.12); /* white lid */
+  add(box(.02,.1*sc,.02,0x2e4a66,.5),.17,-.3,-.045); /* sight gauge */
+  const hose=add(new THREE.Mesh(new THREE.TorusGeometry(.13,.016,8,18,Math.PI*.9),M(0x2e4a66,.7)),.08,-.26,-.2);
+  hose.rotation.set(.3,.4,2.4);}
  toolGroup.add(toolMesh);
+ window.__toolView={tool:t,container:cl,amp:toolBase.amp,freq:toolBase.freq};
 }
 buildTool();
 /* Phase 1 suit gear visuals: helmet lamp + night vision */
@@ -999,7 +1034,7 @@ function applySuitFx(){
  helmetLamp.distance=[0,22,34,48,65][lv]||0;
  const nv=!!(S.suit&&S.suit.nvg&&S.nvgOn);
  const el=document.getElementById('nvg');if(el)el.style.display=nv?'block':'none';
- renderer.toneMappingExposure=nv?1.45:1.04;
+ renderer.toneMappingExposure=nv?1.6:1.22;
 }
 applySuitFx();
 
@@ -2639,7 +2674,7 @@ function attemptBuy(u){
  if(NET.role==='guest'){coopSend({t:'buy',id:u.id});toast('🛒 Purchase requested…');return}
  const c=u.cost();if(c===null||S.credits<c)return;
  if(u.locked&&u.locked()){toast('🔒 '+u.locked());return}
- S.credits-=c;u.buy();syncCapacity();syncSpeed();save();hud();renderShop();blip(990,.1,'triangle',.06);
+ S.credits-=c;u.buy();syncCapacity();syncSpeed();buildTool();save();hud();renderShop();blip(990,.1,'triangle',.06);
  if(NET.role==='host'){coopSendAll({t:'state',state:sharedState(),gold:goldList()});
   coopEventToast(`🛒 ${NET.myName} bought an upgrade`)}}
 function queueSweepIntent(x,z,radius,rate,dt,shape,heading){
@@ -3062,10 +3097,10 @@ function animate(){
   if(gained>0){combo+=dt*7;comboTimer=comboDecay();
    if(combo>=10){$('combo').textContent='🔥 x'+Math.min(5,1+Math.floor(combo/18))+' combo';$('combo').style.opacity=1}
    if(Math.random()<dt*3)blip(420+Math.min(combo*6,420),.05,'sine',.018)}sweepRing.visible=true;sweepRing.position.x=gx;sweepRing.position.z=gz;const rr=effRadius();sweepRing.scale.set(rr,rr,1);
-  const tAnim=TOOLS[S.tool].sound;
-  toolGroup.rotation.x=.5+Math.sin(time*(tAnim==='scrub'?14:6))*(tAnim==='scrub'?.16:.05);
-  toolGroup.position.x=.42+Math.sin(time*14)*.05;
- }else{toolGroup.rotation.x=.5+Math.sin(time*1.6)*.03;toolGroup.position.x=.42}
+  toolGroup.rotation.x=toolBase.rx+Math.sin(time*toolBase.freq)*toolBase.amp;
+  toolGroup.rotation.z=.06+Math.sin(time*toolBase.freq*.5)*toolBase.amp*.5;
+  toolGroup.position.x=toolBase.x+Math.sin(time*toolBase.freq)*toolBase.amp*.35;
+ }else{toolGroup.rotation.x=toolBase.rx+Math.sin(time*1.6)*.03;toolGroup.rotation.z=.06;toolGroup.position.x=toolBase.x}
  /* sell at depot */
  sellCooldown-=dt;
  const sellPos=driving?driveMesh().position:camera.position;
