@@ -1,88 +1,168 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Man on the Moon — sweep the Moon clean</title>
+<title>Man on the Moon: sweep the Moon clean</title>
 <meta name="description" content="A free browser game: you were sent to clean the Moon with a toothbrush. Sweep dust, sell it, upgrade your tools.">
 <style>
-:root{--ink:#0b0e14;--paper:#f4f1e8;--accent:#ffb02e;--accent2:#57c7ff;--panel:rgba(13,17,26,.72);--line:rgba(244,241,232,.16);--ease:cubic-bezier(.22,1,.36,1)}
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--paper);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif}
+/* Hallmark · genre: atmospheric · theme: custom lunar mission-control · signature: translucent sheet over the live Moon, Earth motif, safety-orange signal */
+/* critique: hierarchy by material weight and type scale, one accent, no decorative chrome */
+/* waive 38iii: the orange second line is the game's existing title signature, once in the hero */
+/* answered 29/F24: translucent material over the live scene is the point (apple-design materials); hairline is the material edge */
+:root{
+--ink:#05070c;--ink-2:#0a0f18;--paper:#f4f1e8;--paper-dim:#b9c6d8;--regolith:#9aa3b2;
+--accent:#ffb02e;--accent-deep:#f59e1b;--accent-ink:#1a1200;--earth:#57c7ff;--earth-deep:#1c5f8f;--earth-ink:#04141f;
+--panel:rgba(8,11,17,.78);--sheet-a:rgba(16,24,38,.88);--sheet-b:rgba(5,8,13,.94);
+--card:rgba(160,190,220,.06);--card-hover:rgba(160,190,220,.11);--line:rgba(200,216,235,.18);
+--line-strong:rgba(200,216,235,.34);--scrim:rgba(3,5,9,.52);--field:rgba(244,241,232,.08);
+--shadow:rgba(0,0,0,.62);--shadow-soft:rgba(0,0,0,.42);--glow:rgba(245,158,27,.30);
+--edge:rgba(255,255,255,.09);--vignette:rgba(0,0,0,.62);--cross:rgba(220,235,250,.78);
+--bar-track:rgba(160,190,220,.14);--disabled-bg:rgba(160,190,220,.10);--disabled-ink:#7d8aa0;
+--danger:#ff8a7a;--danger-line:rgba(255,138,122,.5);--select-bg:#16202f;--stick-bg:rgba(13,17,26,.5);
+--knob:rgba(244,241,232,.88);--sweep-bg:rgba(255,176,46,.88);--map-bg:rgba(10,14,22,.74);
+--earth-a:#7fd0ff;--earth-b:#1c5f9e;--earth-c:#0d3a78;--land:#3f7d4c;--cloud:rgba(255,255,255,.75);
+--star:rgba(244,241,232,.8);--owned:#7cfc9a;--owned-bg:rgba(124,252,154,.12);
+--font:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;
+--ease:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.22,1.3,.36,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow-x:clip;overflow-y:hidden;background:var(--ink);color:var(--paper);font-family:var(--font)}
 #game{position:fixed;inset:0}canvas{display:block}
-#vignette{position:fixed;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.5) 100%)}
+#vignette{position:fixed;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at center,transparent 52%,var(--vignette) 100%)}
 .hud{position:fixed;z-index:5;pointer-events:none}
-#top{top:18px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 18px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-#title{font-size:13px;letter-spacing:.22em;text-transform:uppercase;opacity:.75}
-#credits{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.05}
+#top{top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 16px;backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);box-shadow:0 12px 32px var(--shadow-soft),inset 0 1px 0 var(--edge)}
+#title{font-size:13px;color:var(--paper-dim)}
+#credits{font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.08;font-variant-numeric:tabular-nums}
 #credits small{font-size:14px;color:var(--accent);font-weight:600}
-#stats{text-align:right;font-size:14px;line-height:1.55}
-#stats b{color:var(--accent2)}
-#bottom{left:50%;transform:translateX(-50%);bottom:22px;width:min(520px,92vw);text-align:center}
+#stats{text-align:right;font-size:14px;line-height:1.6}
+#stats b{color:var(--earth)}
+#bottom{left:50%;transform:translateX(-50%);bottom:20px;width:min(520px,92vw);text-align:center}
 #toolname{font-size:15px;font-weight:600;margin-bottom:8px}
 #toolname span{color:var(--accent)}
-.bar{height:12px;border-radius:99px;background:rgba(244,241,232,.14);overflow:hidden;border:1px solid var(--line)}
-.bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:99px;transition:width .18s var(--ease)}
-#hint{margin-top:9px;font-size:13px;opacity:.8}
-#cross{left:50%;top:50%;transform:translate(-50%,-50%);width:26px;height:26px;border:2px solid rgba(244,241,232,.85);border-radius:50%;transition:transform .12s var(--ease),border-color .12s}
+.bar{height:12px;border-radius:999px;background:var(--bar-track);overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:left center;background:linear-gradient(90deg,var(--earth),var(--accent));border-radius:999px;transition:transform .2s var(--ease)}
+#hint{margin-top:8px;font-size:13px;color:var(--paper-dim)}
+#cross{left:50%;top:50%;transform:translate(-50%,-50%);width:24px;height:24px;border:2px solid var(--cross);border-radius:50%;transition:transform .12s var(--ease),border-color .12s var(--ease)}
 #cross.sweeping{transform:translate(-50%,-50%) scale(1.35);border-color:var(--accent)}
-#toast{left:50%;top:16%;transform:translateX(-50%) translateY(-8px);opacity:0;transition:opacity .3s var(--ease),transform .3s var(--ease);font-size:17px;font-weight:600;text-align:center}
+#toast{left:50%;top:16%;transform:translateX(-50%) translateY(-8px);opacity:0;transition:opacity .28s var(--ease),transform .28s var(--ease);font-size:16px;font-weight:600;text-align:center;max-width:min(560px,92vw)}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-.overlay{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 35%,rgba(87,199,255,.14),transparent 60%),rgba(5,7,12,.66);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#quest{left:16px;bottom:20px;font-size:14px;max-width:300px}
+#combo{right:20px;top:34%;font-size:28px;font-weight:800;color:var(--accent);opacity:0;transition:opacity .24s var(--ease)}
+button{pointer-events:auto;cursor:pointer;border:0;border-radius:999px;padding:16px 32px;min-height:48px;font-family:var(--font);font-size:16px;font-weight:700;background:linear-gradient(180deg,var(--accent),var(--accent-deep));color:var(--accent-ink);box-shadow:0 8px 24px var(--glow),inset 0 1px 0 var(--edge);transition:transform .1s ease-out,opacity .16s var(--ease),background-color .16s var(--ease)}
+button:hover{opacity:.94}
+button:active{transform:scale(.97);transition:transform .1s ease-out}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--earth);outline-offset:3px}
+button:disabled{background:var(--disabled-bg);color:var(--disabled-ink);box-shadow:none;cursor:not-allowed;opacity:1}
+.ghost{background:transparent;color:var(--paper);border:1px solid var(--line);box-shadow:none}
+.ghost:hover{background:var(--card-hover);opacity:1}
+.danger{background:transparent;color:var(--danger);border:1px solid var(--danger-line);box-shadow:none;width:100%}
+/* overlays: translucent material over the live scene */
+.overlay{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:16px;background:radial-gradient(ellipse at 78% 12%,var(--card-hover),transparent 52%),var(--scrim);backdrop-filter:blur(10px) saturate(140%);-webkit-backdrop-filter:blur(10px) saturate(140%);overflow-y:auto}
 .overlay[hidden]{display:none}
-.sheet{width:min(680px,94vw);text-align:center;padding:48px 44px;border-radius:32px;background:linear-gradient(165deg,rgba(20,32,52,.88),rgba(8,12,20,.92));border:1px solid rgba(255,176,46,.35);box-shadow:0 30px 80px rgba(0,0,0,.55)}
-.sheet h1{font-size:clamp(40px,7vw,64px);line-height:1.02;letter-spacing:-.03em;margin:0 0 14px}
-.sheet h1 em{font-style:normal;color:var(--accent)}
-.sheet p{font-size:17px;line-height:1.55;opacity:.88;margin:0 auto 22px;max-width:46ch}
-.keys{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:26px}
-.keys span{font-size:13px;padding:7px 12px;border:1px solid var(--line);border-radius:99px;background:rgba(244,241,232,.06)}
-.keys b{color:var(--accent2)}
-button{pointer-events:auto;cursor:pointer;border:0;border-radius:99px;padding:15px 34px;font-size:17px;font-weight:700;background:var(--accent);color:#1a1200;transition:transform .12s var(--ease)}
-button:active{transform:scale(.97)}
-button:focus-visible{outline:3px solid var(--accent2);outline-offset:3px}
-#shop .sheet{text-align:left}
-#shop h2{margin:0 0 4px;font-size:32px;letter-spacing:-.02em}
-#shop .sub{opacity:.8;margin-bottom:20px;font-size:15px}
-.item{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:15px 16px;border:1px solid var(--line);border-radius:16px;margin-bottom:10px;background:rgba(244,241,232,.04)}
-.item h3{margin:0 0 3px;font-size:17px}.item p{margin:0;font-size:13.5px;opacity:.78}
-.item button{padding:10px 20px;font-size:15px;white-space:nowrap}
-.item button:disabled{opacity:.35;cursor:default}
-#closeShop{background:transparent;color:var(--paper);border:1px solid var(--line);width:100%;margin-top:6px}
-.setrow{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:11px 2px;border-bottom:1px solid var(--line);font-size:16px;text-align:left}
-.setrow input[type=range]{width:170px;accent-color:var(--accent)}
-.setrow select{background:#16202f;color:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:15px}
+.sheet{position:relative;width:min(920px,100%);max-height:calc(100vh - 32px);overflow-y:auto;overflow-x:clip;padding:40px;border-radius:28px;background:linear-gradient(165deg,var(--sheet-a),var(--sheet-b));border:1px solid var(--line-strong);box-shadow:0 40px 100px var(--shadow),inset 0 1px 0 var(--edge);animation:sheet-in .55s var(--spring)}
+@keyframes sheet-in{from{opacity:0;transform:translateY(20px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes rise-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.rise{animation:rise-in .6s var(--ease) both}
+.rise-1{animation-delay:.06s}.rise-2{animation-delay:.12s}.rise-3{animation-delay:.18s}.rise-4{animation-delay:.24s}
+/* starting menu */
+#menu .sheet{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:40px}
+.menu-hero{position:relative;min-width:0}
+.earth-motif{position:absolute;top:-8px;right:0;width:112px;height:112px;border-radius:50%;background:radial-gradient(circle at 34% 30%,var(--cloud) 0 6%,transparent 14%),radial-gradient(circle at 62% 58%,var(--land) 0 13%,transparent 24%),radial-gradient(circle at 30% 68%,var(--land) 0 9%,transparent 18%),radial-gradient(circle at 36% 32%,var(--earth-a),var(--earth-b) 46%,var(--earth-c) 78%,var(--ink) 104%);box-shadow:0 16px 44px var(--shadow-soft),inset -18px -12px 32px var(--shadow)}
+.sheet h1{font-size:clamp(44px,6.4vw,72px);line-height:1.02;letter-spacing:-.032em;font-weight:800;margin:0 0 16px;overflow-wrap:break-word;min-width:0;text-wrap:balance}
+.sheet h1 .moon-line{color:var(--accent)}
+.menu-sub{font-size:17px;line-height:1.56;color:var(--paper-dim);margin:0 0 24px;max-width:44ch}
+.menu-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 24px}
+.menu-stat{border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--card)}
+.menu-stat b{display:block;font-size:22px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.menu-stat span{font-size:13px;color:var(--paper-dim)}
+.keys{display:flex;flex-wrap:wrap;gap:8px}
+.keys span{font-size:13px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--paper-dim)}
+.keys b{color:var(--paper);font-weight:700}
+.menu-actions{min-width:0;display:flex;flex-direction:column;gap:16px;justify-content:center}
+.action-panel{border:1px solid var(--line);border-radius:20px;padding:20px;background:var(--card)}
+.action-panel h2{font-size:20px;letter-spacing:-.015em;margin:0 0 4px;text-wrap:balance}
+.action-panel p{font-size:14px;line-height:1.5;color:var(--paper-dim);margin:0 0 16px}
+#play{width:100%;font-size:18px;padding:16px}
+.coopbox h2{margin-bottom:4px}
+.cooprow{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.cooprow:last-of-type{margin-bottom:8px}
+.cooprow input{flex:1 1 140px;min-width:0;min-height:48px;background:var(--field);border:1px solid var(--line);border-radius:999px;color:var(--paper);padding:12px 16px;font-family:var(--font);font-size:15px;text-align:center}
+.cooprow input::placeholder{color:var(--regolith)}
+#coopCode{text-transform:uppercase}
+.cooprow button{flex:1 1 140px;padding:12px 20px;font-size:15px}
+#hostBtn{background:linear-gradient(180deg,var(--earth),var(--earth-deep));color:var(--earth-ink);box-shadow:inset 0 1px 0 var(--edge)}
+#joinBtn{background:transparent;color:var(--paper);border:1px solid var(--line);box-shadow:none}
+#coopStatus{font-size:13px;line-height:1.5;color:var(--paper-dim);min-height:20px;margin:0}
+/* upgrades menu */
+#shop .sheet{width:min(980px,100%)}
+.shop-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:8px}
+#shop h2{margin:0;font-size:36px;letter-spacing:-.026em;line-height:1.08;text-wrap:balance}
+.shop-balance{text-align:right;flex:none}
+.shop-balance b{display:block;font-size:30px;letter-spacing:-.02em;color:var(--accent);font-variant-numeric:tabular-nums}
+.shop-balance span{font-size:13px;color:var(--paper-dim)}
+#shop .sub{color:var(--paper-dim);margin:0 0 24px;font-size:15px;line-height:1.5}
+.shop-cat{margin:0 0 24px}
+.shop-cat h3{font-size:17px;letter-spacing:-.01em;margin:0 0 12px;color:var(--paper)}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:12px}
+.item{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--line);border-radius:20px;background:var(--card);transition:transform .16s var(--ease),background-color .16s var(--ease),border-color .16s var(--ease)}
+.item:hover{background:var(--card-hover);transform:translateY(-2px)}
+.item.afford{border-color:var(--line-strong)}
+.item.maxed{opacity:.72}
+.item-top{display:flex;gap:12px;align-items:flex-start;min-width:0}
+.item-icon{flex:none;width:48px;height:48px;display:grid;place-items:center;font-size:24px;border-radius:14px;background:var(--field);border:1px solid var(--line)}
+.item-title{margin:0 0 4px;font-size:16px;letter-spacing:-.01em;overflow-wrap:break-word}
+.item p{margin:0;font-size:13px;line-height:1.52;color:var(--paper-dim)}
+.item-foot{display:flex;align-items:center;gap:12px;margin-top:auto}
+.key-hint{flex:none;width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:700;color:var(--paper-dim);background:var(--field)}
+.item button{flex:1;padding:12px 16px;font-size:15px;font-variant-numeric:tabular-nums}
+.item button.owned{background:var(--owned-bg);color:var(--owned);box-shadow:none}
+.item.bought{animation:buy-pop .45s var(--spring)}
+@keyframes buy-pop{0%{transform:scale(.97)}55%{transform:scale(1.025)}100%{transform:scale(1)}}
+#closeShop{width:100%;margin-top:4px}
+/* pause and ending keep their structure, same material */
+#pause .sheet,#ending .sheet{width:min(640px,100%)}
+#pause h2{margin:0 0 8px;font-size:34px;letter-spacing:-.024em;text-wrap:balance}
+#ending{text-align:center}
+#ending .sheet{text-align:center}
+#ending p{font-size:16px;line-height:1.56;color:var(--paper-dim)}
+#ending button{margin:8px 4px;white-space:nowrap}
+.setrow{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid var(--line);font-size:16px;text-align:left}
+.setrow input[type=range]{width:168px;accent-color:var(--accent)}
+.setrow input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent)}
+.setrow select{background:var(--select-bg);color:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px;font-family:var(--font);font-size:15px;min-height:48px}
+.setrow button{padding:12px 20px;font-size:14px}
+.pause-actions{margin:20px 0 8px}
+.pause-actions button{width:100%}
 #touchUI{position:fixed;inset:0;z-index:6;pointer-events:none;display:none}
 body.touch #touchUI{display:block}
-#stick{position:absolute;left:26px;bottom:110px;width:124px;height:124px;border-radius:50%;border:2px solid var(--line);background:rgba(13,17,26,.45);pointer-events:auto;touch-action:none}
-#stickKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;background:rgba(244,241,232,.85);transform:translate(-50%,-50%)}
-.tbtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid var(--line);background:rgba(13,17,26,.55);color:var(--paper);font-weight:800}
-#btnSweep{right:28px;bottom:104px;width:104px;height:104px;font-size:16px;background:rgba(255,176,46,.85);color:#1a1200}
-#btnShop{right:146px;bottom:96px;width:64px;height:64px;font-size:12px}
-#btnDrive{right:52px;bottom:226px;width:72px;height:72px;font-size:12px}
-#minimap{position:fixed;right:18px;bottom:18px;z-index:5;border-radius:16px;border:1px solid var(--line);background:rgba(10,14,22,.72)}
-.coopbox{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
-.coopbox h3{margin:0 0 10px;font-size:16px;letter-spacing:.14em;text-transform:uppercase;opacity:.8}
-.cooprow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
-.cooprow input{background:rgba(244,241,232,.08);border:1px solid var(--line);border-radius:99px;color:var(--paper);padding:12px 18px;font-size:15px;text-align:center;min-width:0}
-#coopName{width:180px}#coopCode{width:150px;text-transform:uppercase;letter-spacing:.2em}
-.cooprow button{padding:12px 22px;font-size:15px}
-#hostBtn{background:var(--accent2);color:#04141f}
-#joinBtn{background:transparent;color:var(--paper);border:1px solid var(--line)}
-#coopStatus{font-size:13.5px;opacity:.85;min-height:18px}
-#coopBar{top:18px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:10px;font-size:14px;pointer-events:auto}
-#coopBar button{padding:7px 16px;font-size:13px}
-#roomCode{font-weight:800;letter-spacing:.22em;color:var(--accent)}
-.sheet{max-height:94vh;overflow-y:auto}
-@media(max-width:640px){#minimap{width:104px;height:104px}#quest{display:none}}{#credits{font-size:26px}#stats{display:none}.sheet{padding:32px 22px}}
-
-/* realistic pass: mission-control glass UI */
-:root{--panel:rgba(8,11,17,.78);--line:rgba(200,216,235,.18)}
-.card{border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06)}
-#credits{font-variant-numeric:tabular-nums;text-shadow:0 2px 14px rgba(0,0,0,.6)}
-#title{color:#bcd3ea}
-.sheet{background:linear-gradient(165deg,rgba(14,20,30,.92),rgba(5,8,13,.95));border-color:rgba(160,190,220,.28);box-shadow:0 40px 100px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.07)}
-button{background:linear-gradient(180deg,#ffc65c,#f59e1b);box-shadow:0 8px 22px rgba(245,158,27,.28),inset 0 1px 0 rgba(255,255,255,.5)}
-.item{background:rgba(160,190,220,.05)}
-#vignette{background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.62) 100%)}
-#cross{border-color:rgba(220,235,250,.75);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
-.bar{background:rgba(160,190,220,.12)}
+#stick{position:absolute;left:24px;bottom:108px;width:124px;height:124px;border-radius:50%;border:2px solid var(--line);background:var(--stick-bg);pointer-events:auto;touch-action:none}
+#stickKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;background:var(--knob);transform:translate(-50%,-50%)}
+.tbtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid var(--line);background:var(--stick-bg);color:var(--paper);font-weight:800;box-shadow:none;padding:0}
+#btnSweep{right:28px;bottom:104px;width:104px;height:104px;font-size:16px;background:var(--sweep-bg);color:var(--accent-ink)}
+#btnShop{right:148px;bottom:96px;width:64px;height:64px;font-size:12px}
+#btnDrive{right:52px;bottom:224px;width:72px;height:72px;font-size:12px}
+#minimap{position:fixed;right:16px;bottom:16px;z-index:5;border-radius:16px;border:1px solid var(--line);background:var(--map-bg)}
+#coopBar{top:16px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:12px;font-size:14px;pointer-events:auto;max-width:94vw;flex-wrap:wrap;justify-content:center}
+#coopBar button{padding:8px 16px;min-height:44px;font-size:13px}
+#roomCode{font-weight:800;color:var(--accent)}
+@media(max-width:760px){
+ #menu .sheet{grid-template-columns:minmax(0,1fr);gap:24px}
+ .earth-motif{width:76px;height:76px}
+ .sheet{padding:24px}
+ #stats{display:none}
+ #credits{font-size:26px}
+ #minimap{width:104px;height:104px}
+ #quest{display:none}
+ .menu-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .shop-head{flex-direction:column;gap:8px}
+ .shop-balance{text-align:left}
+}
+@media(prefers-reduced-motion:reduce){
+ /* gentler, shorter entrance; content is visible by default either way */
+ .sheet{animation-duration:.28s}
+ .rise{animation-duration:.28s;animation-delay:0s}
+ .item{transition:background-color .16s var(--ease),border-color .16s var(--ease)}
+ .item:hover{transform:none}
+}
 </style></head><body>
 <div id="game"></div><div id="vignette"></div>
 
@@ -92,56 +172,75 @@ button{background:linear-gradient(180deg,#ffc65c,#f59e1b);box-shadow:0 8px 22px 
 </div>
 <div class="hud" id="cross"></div>
 <div class="hud card" id="toast"></div>
-<div class="hud card" id="quest" style="left:18px;bottom:22px;font-size:14px;max-width:300px"></div>
-<div class="hud" id="combo" style="right:22px;top:34%;font-size:30px;font-weight:800;color:var(--accent);opacity:0;transition:opacity .25s"></div>
+<div class="hud card" id="quest"></div>
+<div class="hud" id="combo"></div>
 <div class="hud" id="bottom">
-  <div id="toolname">🧹 <span>Toothbrush</span> · storage 0 / 20</div>
+  <div id="toolname"><span>Toothbrush</span>, storage 0 / 30</div>
   <div class="bar"><i id="fill"></i></div>
-  <div id="hint">Hold mouse to sweep · walk to the glowing depot to sell · B for upgrades</div>
+  <div id="hint">Hold mouse to sweep, walk to the glowing depot to sell, press B for upgrades</div>
 </div>
 
 <div class="overlay" id="menu">
   <div class="sheet">
-    <div style="font-size:54px;line-height:1">🧑‍🚀</div><h1>Man on<br>the <em>Moon</em></h1>
-    <p>The Moon is covered in dust. The Lunar Surface Department sent you to clean it — and the budget only covered a toothbrush. Sweep, sell, upgrade, repeat. Hire astronaut crew, drones and sweep trucks — or drive one yourself.</p>
-    <div class="keys"><span><b>WASD</b> move</span><span><b>Mouse</b> look</span><span><b>Hold click</b> sweep</span><span><b>Shift</b> sprint</span><span><b>B</b> upgrades</span><span><b>E</b> drive truck</span></div>
-    <button id="play">Start sweeping</button>
-    <div class="coopbox">
-      <h3>👥 Co-op · 2–4 players</h3>
-      <div class="cooprow"><input id="coopName" maxlength="16" placeholder="Your name"></div>
-      <div class="cooprow"><button id="hostBtn">Host co-op</button></div>
-      <div class="cooprow"><input id="coopCode" maxlength="6" placeholder="ROOM CODE"><button id="joinBtn">Join with code</button></div>
-      <div id="coopStatus">Share one Moon, one credit pool, one very dusty job.</div>
+    <div class="menu-hero">
+      <div class="earth-motif" aria-hidden="true"></div>
+      <h1 class="rise rise-1">Man on<br><span class="moon-line">the Moon</span></h1>
+      <p class="menu-sub rise rise-2">The Moon is covered in dust. The Department sent you to clean it, and the budget only covered a toothbrush. Sweep, sell, upgrade, repeat.</p>
+      <div class="menu-stats rise rise-3">
+        <div class="menu-stat"><b id="menuCredits">0</b><span>credits</span></div>
+        <div class="menu-stat"><b id="menuCleaned">0.0%</b><span>Moon cleaned</span></div>
+        <div class="menu-stat"><b id="menuTool">Toothbrush</b><span>current tool</span></div>
+      </div>
+      <div class="keys rise rise-4"><span><b>WASD</b> move</span><span><b>Mouse</b> look</span><span><b>Hold click</b> sweep</span><span><b>Shift</b> sprint</span><span><b>B</b> upgrades</span><span><b>E</b> drive truck</span></div>
+    </div>
+    <div class="menu-actions">
+      <div class="action-panel rise rise-2">
+        <h2>Solo shift</h2>
+        <p>Your Moon, your pace. Progress saves on this device.</p>
+        <button id="play">Start sweeping</button>
+      </div>
+      <div class="action-panel coopbox rise rise-3">
+        <h2>Co-op, 2 to 4 players</h2>
+        <p>Share one Moon, one credit pool, one very dusty job.</p>
+        <div class="cooprow"><input id="coopName" maxlength="16" placeholder="Your name" aria-label="Your name"></div>
+        <div class="cooprow"><button id="hostBtn">Host co-op</button></div>
+        <div class="cooprow"><input id="coopCode" maxlength="6" placeholder="Room code" aria-label="Room code"><button id="joinBtn">Join with code</button></div>
+        <p id="coopStatus">Host a room and send the invite link to your crew.</p>
+      </div>
     </div>
   </div>
 </div>
 
 <div id="touchUI"><div id="stick"><div id="stickKnob"></div></div>
 <button class="tbtn" id="btnSweep">SWEEP</button><button class="tbtn" id="btnShop">SHOP</button><button class="tbtn" id="btnDrive">DRIVE</button></div>
-<canvas id="minimap" width="156" height="156"></canvas>
-<div class="hud card" id="coopBar"><span>👥 <span id="roomCode"></span></span><span id="coopPlayers"></span><button id="copyRoomBtn">Copy invite</button><button id="leaveCoopBtn" style="background:transparent;color:var(--paper);border:1px solid var(--line)">Leave</button></div>
-<div class="overlay" id="pause" hidden><div class="sheet" style="text-align:left">
-<h2 style="margin:0 0 6px;font-size:34px">Paused</h2>
+<canvas id="minimap" width="156" height="156" aria-label="Minimap of remaining dust, depots and helpers"></canvas>
+<div class="hud card" id="coopBar"><span>Room <span id="roomCode"></span></span><span id="coopPlayers"></span><button id="copyRoomBtn">Copy invite</button><button id="leaveCoopBtn" class="ghost">Leave</button></div>
+<div class="overlay" id="pause" hidden><div class="sheet">
+<h2>Paused</h2>
 <div class="setrow"><span>Mouse sensitivity</span><input type="range" id="setSens" min="0.3" max="2.5" step="0.05"></div>
 <div class="setrow"><span>Invert Y</span><input type="checkbox" id="setInvert"></div>
 <div class="setrow"><span>Volume</span><input type="range" id="setVol" min="0" max="1" step="0.05"></div>
 <div class="setrow"><span>Mute</span><input type="checkbox" id="setMute"></div>
 <div class="setrow"><span>Graphics quality</span><select id="setQuality"><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></div>
-<p style="margin:16px 0"><button id="resumeBtn" style="width:100%">Resume</button></p>
-<div class="setrow"><span id="pauseCoop">Co-op: solo</span><button id="pauseLeaveBtn" style="padding:9px 20px;font-size:14px;background:transparent;color:var(--paper);border:1px solid var(--line)">Leave co-op</button></div>
-<button id="resetBtn"  style="width:100%;background:transparent;color:#ff8a7a;border:1px solid rgba(255,138,122,.5)">Reset save</button>
+<p class="pause-actions"><button id="resumeBtn">Resume</button></p>
+<div class="setrow"><span id="pauseCoop">Co-op: solo</span><button id="pauseLeaveBtn" class="ghost">Leave co-op</button></div>
+<button id="resetBtn" class="danger">Reset save</button>
 </div></div>
 <div class="overlay" id="ending" hidden><div class="sheet">
-<div style="font-size:56px">🏆</div><h1>The Moon is <em>clean!</em></h1>
+<h1>The Moon is <span class="moon-line">clean</span></h1>
 <p id="endStats"></p>
 <button id="ngPlusBtn">New Game+ (tougher dust, richer pay)</button>
-<p><button id="keepPlayingBtn" style="background:transparent;color:var(--paper);border:1px solid var(--line)">Keep playing</button></p>
+<p><button id="keepPlayingBtn" class="ghost">Keep playing</button></p>
 </div></div>
 <div class="overlay" id="shop" hidden>
   <div class="sheet">
-    <h2>Upgrade shop</h2><div class="sub">Balance: <b id="shopCredits">0</b> credits · the Department reimburses nothing. Good luck.</div>
+    <div class="shop-head">
+      <div><h2>Upgrade shop</h2></div>
+      <div class="shop-balance"><b id="shopCredits">0</b><span>credits available</span></div>
+    </div>
+    <p class="sub">The Department reimburses nothing. Spend the dust money wisely, press a number key to buy fast, B or Escape to close.</p>
     <div id="items"></div>
-    <button id="closeShop">Back to work (B)</button>
+    <button id="closeShop" class="ghost">Back to work (B)</button>
   </div>
 </div>
 
@@ -681,7 +780,7 @@ addEventListener('keydown',e=>{keys[e.code]=true;
  if(!$('shop').hidden&&/^Digit[0-9]$/.test(e.code)){
   const idx=(+e.code.slice(5)+9)%10,u=UPGRADES[idx];
   if(u)attemptBuy(u)}
- if(e.code==='Escape'&&S.started)togglePause();
+ if(e.code==='Escape'&&S.started){if(!$('shop').hidden)toggleShop();else togglePause()}
  if(e.code==='Space')sweeping=true});
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space')sweeping=false});
 addEventListener('mousedown',e=>{if(e.button===0&&S.started&&$('shop').hidden&&$('pause').hidden)sweeping=true});
@@ -733,9 +832,10 @@ function hud(){const t=TOOLS[S.tool];
  $('credits').innerHTML=`${Math.floor(S.credits)} <small>credits</small>`;
  $('cleaned').textContent=(cleanedFrac()*100).toFixed(1)+'%';
  $('ships').textContent=S.ships;$('toolstat').textContent=t.name;
- $('toolname').innerHTML=`${t.icon} <span>${t.name}</span> · storage ${Math.floor(S.storage)} / ${S.capacity}`;
- $('fill').style.width=(S.storage/S.capacity*100)+'%';
- $('hint').textContent=S.storage>=S.capacity?'Storage FULL — walk to the glowing depot to sell':'Hold mouse to sweep · walk to the glowing depot to sell · B for upgrades';
+ $('toolname').innerHTML=`<span>${t.name}</span>, storage ${Math.floor(S.storage)} / ${S.capacity}`;
+ $('fill').style.transform='scaleX('+Math.min(1,S.storage/S.capacity)+')';
+ if($('menuCredits')){$('menuCredits').textContent=Math.floor(S.credits);$('menuCleaned').textContent=(cleanedFrac()*100).toFixed(1)+'%';$('menuTool').textContent=t.name}
+ $('hint').textContent=S.storage>=S.capacity?'Storage full. Walk to the glowing depot to sell.':'Hold mouse to sweep, walk to the glowing depot to sell, press B for upgrades';
 }
 
 /* ---------- shop ---------- */
@@ -775,11 +875,30 @@ const UPGRADES=[
  {id:'truck',name:()=>'🚛 Automatic sweep truck',desc:()=>`Radius ${CONFIG.helper.truck.radius}m · ${CONFIG.helper.truck.rate} dust/s · own ${CONFIG.helper.truck.capacity} storage`,
   cost:()=>S.truck?null:CONFIG.helper.truck.cost,buy:()=>{S.truck=1;spawnHelpers();toast('Sweep truck rolling!')}},
 ];
+const SHOP_CATS=[['Tools',['tool']],['Your gear',['cap','speed','truckup']],
+ ['Helpers',['drone','robot','truck']],['Depot and logistics',['auto','fast','depot2','conveyor']],
+ ['Zones',['zone']]];
 function renderShop(){$('shopCredits').textContent=Math.floor(S.credits);
- $('items').innerHTML=UPGRADES.map((u,i)=>{const c=u.cost();
-  return `<div class="item"><div><h3><span style="opacity:.55">${(i+1)%10}.</span> ${u.name()}</h3><p>${u.desc()}</p></div>
-  <button data-i="${i}" ${c===null||S.credits<c?'disabled':''}>${c===null?'MAX':c+' credits'}</button></div>`}).join('');
- $('items').querySelectorAll('button').forEach(b=>b.onclick=()=>attemptBuy(UPGRADES[+b.dataset.i]))}
+ const card=(u,i)=>{const c=u.cost();
+  const raw=u.name();
+  const icon=(raw.match(/^(\S+)\s/)||[])[1]||'';
+  const title=icon&&!/^[A-Za-z]/.test(icon)?raw.slice(icon.length+1):raw;
+  const state=c===null?'maxed':S.credits>=c?'afford':'cant';
+  const label=c===null?'Owned':c+' credits';
+  return `<article class="item ${state}" data-card="${i}">
+   <div class="item-top"><div class="item-icon" aria-hidden="true">${icon&&!/^[A-Za-z]/.test(icon)?icon:'◆'}</div>
+   <div><p class="item-title">${title}</p><p>${u.desc()}</p></div></div>
+   <div class="item-foot"><span class="key-hint" aria-hidden="true">${(i+1)%10}</span>
+   <button data-i="${i}" class="${c===null?'owned':''}" ${c===null||S.credits<c?'disabled':''}>${label}</button></div></article>`};
+ $('items').innerHTML=SHOP_CATS.map(([cat,ids])=>{
+  const cards=ids.map(id=>{const i=UPGRADES.findIndex(u=>u.id===id);return i<0?'':card(UPGRADES[i],i)}).join('');
+  return cards?`<section class="shop-cat"><h3>${cat}</h3><div class="shop-grid">${cards}</div></section>`:''}).join('');
+ $('items').querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{
+  const cardEl=b.closest('.item');
+  attemptBuy(UPGRADES[+b.dataset.i]);
+  const fresh=document.querySelector(`[data-card="${b.dataset.i}"]`);
+  if(fresh){fresh.classList.remove('bought');void fresh.offsetWidth;fresh.classList.add('bought')}
+  else if(cardEl)cardEl.classList.add('bought')})}
 function toggleShop(){if(paused)return;const sh=$('shop');
  if(sh.hidden){renderShop();sh.hidden=false;document.exitPointerLock&&document.exitPointerLock()}
  else{sh.hidden=true;if(S.started)renderer.domElement.requestPointerLock()}}
@@ -1311,7 +1430,7 @@ function objectivesTick(dt){
  $('quest').innerHTML=active.length?active.map(o=>{
   const v=Math.min(o.get(),o.target),pct=Math.round(v/o.target*100);
   return `<div style="margin-bottom:7px">🎯 ${o.label} <span style="opacity:.7">+${o.reward}</span>
-   <div class="bar" style="height:7px;margin-top:3px"><i style="width:${pct}%"></i></div>
+   <div class="bar" style="height:8px;margin-top:4px"><i style="transform:scaleX(${pct/100})"></i></div>
    <span style="opacity:.75;font-size:12px">${Math.floor(v)} / ${o.target}</span></div>`}).join('')
   :'🏆 All objectives complete. Clean the whole Moon!';
  /* zone finish rewards */
@@ -1882,5 +2001,5 @@ function animate(){
  renderer.render(scene,camera);
 }
 hud();applySettings();animate();
-if(S.credits>0||S.tool>0)toast('Welcome back, sweeper. Progress restored. [motm-v2] [motm-coop] [motm-realistic]');
+if(S.credits>0||S.tool>0)toast('Welcome back, sweeper. Progress restored. [motm-v2] [motm-coop] [motm-realistic] [motm-menu-redesign]');
 </script></body></html>
