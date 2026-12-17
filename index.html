@@ -573,8 +573,8 @@ function resolveCollisions(pos,rad){
 function steerAround(pos,tx,tz,rad){ /* helpers: push target sideways if a collider blocks the way */
  let ax=0,az=0;const dx=tx-pos.x,dz=tz-pos.z,dist=Math.hypot(dx,dz)||1;
  for(const c of colliders){const cx=c.x-pos.x,cz=c.z-pos.z,cd=Math.hypot(cx,cz);
-  if(cd<c.r+rad+3.5&&cd>0.01){const ahead=(cx*dx+cz*dz)/dist;
-   if(ahead>0){const side=(cx*dz-cz*dx)>0?-1:1;ax+=(-dz/dist)*side*2.2;az+=(dx/dist)*side*2.2}}}
+  if(cd<c.r+rad+6&&cd>0.01){const ahead=(cx*dx+cz*dz)/dist;
+   if(ahead>0){const side=(cx*dz-cz*dx)>0?-1:1;ax+=(-dz/dist)*side*3.4;az+=(dx/dist)*side*3.4}}}
  return [tx+ax*4,tz+az*4]}
 /* rocks + hills */
 const rockMat=new THREE.MeshStandardMaterial({color:0x777c85,roughness:1,flatShading:true});
@@ -1019,13 +1019,33 @@ function updateHelpers(dt,time){
   if(!u.returning&&(dist<1.6||u.timer<=0)){
    const target=findDustyTarget(g.position.x,g.position.z);
    u.tx=target.x;u.tz=target.z;u.timer=16+Math.random()*10}
-  else if(dist>0.01){const [stx,stz]=u.kind==='drone'?[u.tx,u.tz]:steerAround(g.position,u.tx,u.tz,u.kind==='truck'?2.4:1);
-   const sdx=stx-g.position.x,sdz=stz-g.position.z,sd=Math.hypot(sdx,sdz)||1;
-   const vx=sdx/sd*u.speed,vz=sdz/sd*u.speed;
+  else if(dist>0.01){
+   const rad=u.kind==='truck'?2.4:.8,px=g.position.x,pz=g.position.z;
+   let vx,vz;
+   if(u.escapeT>0&&u.kind!=='drone'){ /* unstuck: drive tangentially around the obstacle */
+    u.escapeT-=dt;vx=u.escapeX*u.speed;vz=u.escapeZ*u.speed}
+   else{const [stx,stz]=u.kind==='drone'?[u.tx,u.tz]:steerAround(g.position,u.tx,u.tz,u.kind==='truck'?2.4:1);
+    const sdx=stx-g.position.x,sdz=stz-g.position.z,sd=Math.hypot(sdx,sdz)||1;
+    vx=sdx/sd*u.speed;vz=sdz/sd*u.speed}
    g.position.x+=vx*dt;g.position.z+=vz*dt;
    const targetYaw=Math.atan2(vx,vz);
    let dy=targetYaw-g.rotation.y;while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
-   g.rotation.y+=dy*Math.min(1,dt*2.4);if(u.kind!=='drone')resolveCollisions(g.position,u.kind==='truck'?2.4:.8)}
+   g.rotation.y+=dy*Math.min(1,dt*2.4);
+   if(u.kind!=='drone'){resolveCollisions(g.position,rad);
+    /* stuck detection: wanted to move but collision cancelled it */
+    const moved=Math.hypot(g.position.x-px,g.position.z-pz),wanted=u.speed*dt;
+    if(wanted>0&&moved<wanted*.35){u.stuckT=(u.stuckT||0)+dt}else u.stuckT=0;
+    if(u.stuckT>.45){u.stuckT=0;
+     /* nearest collider: escape along its tangent, side facing the target */
+     let best=null,bd=1e9;for(const c of colliders){const d=Math.hypot(g.position.x-c.x,g.position.z-c.z);if(d<bd){bd=d;best=c}}
+     if(best){const nx=(g.position.x-best.x)/(bd||1),nz=(g.position.z-best.z)/(bd||1);
+      let txv=-nz,tzv=nx;
+      if(txv*(u.tx-g.position.x)+tzv*(u.tz-g.position.z)<0){txv=-txv;tzv=-tzv}
+      u.escapeX=txv+nx*.55;u.escapeZ=tzv+nz*.55;
+      const el=Math.hypot(u.escapeX,u.escapeZ)||1;u.escapeX/=el;u.escapeZ/=el;
+      u.escapeT=1.4;u.escapes=(u.escapes||0)+1;
+      if(u.escapes>=3&&!u.returning){u.escapes=0;u.timer=0} /* give up on this target, pick another */
+     }}}}
   if(u.kind==='drone'){g.position.y=u.hover+Math.sin(time*3+g.position.x)*.14;
    u.rotors.forEach(r=>r.rotation.y+=dt*38)}
   if(u.brush&&u.kind==='drone')u.brush.rotation.y+=dt*9;
