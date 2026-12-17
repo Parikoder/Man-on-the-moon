@@ -45,7 +45,19 @@ button:focus-visible{outline:3px solid var(--accent2);outline-offset:3px}
 .item button{padding:10px 20px;font-size:15px;white-space:nowrap}
 .item button:disabled{opacity:.35;cursor:default}
 #closeShop{background:transparent;color:var(--paper);border:1px solid var(--line);width:100%;margin-top:6px}
-@media(max-width:640px){#credits{font-size:26px}#stats{display:none}.sheet{padding:32px 22px}}
+.setrow{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:11px 2px;border-bottom:1px solid var(--line);font-size:16px;text-align:left}
+.setrow input[type=range]{width:170px;accent-color:var(--accent)}
+.setrow select{background:#16202f;color:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:15px}
+#touchUI{position:fixed;inset:0;z-index:6;pointer-events:none;display:none}
+body.touch #touchUI{display:block}
+#stick{position:absolute;left:26px;bottom:110px;width:124px;height:124px;border-radius:50%;border:2px solid var(--line);background:rgba(13,17,26,.45);pointer-events:auto;touch-action:none}
+#stickKnob{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;background:rgba(244,241,232,.85);transform:translate(-50%,-50%)}
+.tbtn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid var(--line);background:rgba(13,17,26,.55);color:var(--paper);font-weight:800}
+#btnSweep{right:28px;bottom:104px;width:104px;height:104px;font-size:16px;background:rgba(255,176,46,.85);color:#1a1200}
+#btnShop{right:146px;bottom:96px;width:64px;height:64px;font-size:12px}
+#btnDrive{right:52px;bottom:226px;width:72px;height:72px;font-size:12px}
+#minimap{position:fixed;right:18px;bottom:18px;z-index:5;border-radius:16px;border:1px solid var(--line);background:rgba(10,14,22,.72)}
+@media(max-width:640px){#minimap{width:104px;height:104px}#quest{display:none}}{#credits{font-size:26px}#stats{display:none}.sheet{padding:32px 22px}}
 </style></head><body>
 <div id="game"></div><div id="vignette"></div>
 
@@ -72,6 +84,25 @@ button:focus-visible{outline:3px solid var(--accent2);outline-offset:3px}
   </div>
 </div>
 
+<div id="touchUI"><div id="stick"><div id="stickKnob"></div></div>
+<button class="tbtn" id="btnSweep">SWEEP</button><button class="tbtn" id="btnShop">SHOP</button><button class="tbtn" id="btnDrive">DRIVE</button></div>
+<canvas id="minimap" width="156" height="156"></canvas>
+<div class="overlay" id="pause" hidden><div class="sheet" style="text-align:left">
+<h2 style="margin:0 0 6px;font-size:34px">Paused</h2>
+<div class="setrow"><span>Mouse sensitivity</span><input type="range" id="setSens" min="0.3" max="2.5" step="0.05"></div>
+<div class="setrow"><span>Invert Y</span><input type="checkbox" id="setInvert"></div>
+<div class="setrow"><span>Volume</span><input type="range" id="setVol" min="0" max="1" step="0.05"></div>
+<div class="setrow"><span>Mute</span><input type="checkbox" id="setMute"></div>
+<div class="setrow"><span>Graphics quality</span><select id="setQuality"><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></div>
+<p style="margin:16px 0"><button id="resumeBtn" style="width:100%">Resume</button></p>
+<button id="resetBtn" style="width:100%;background:transparent;color:#ff8a7a;border:1px solid rgba(255,138,122,.5)">Reset save</button>
+</div></div>
+<div class="overlay" id="ending" hidden><div class="sheet">
+<div style="font-size:56px">🏆</div><h1>The Moon is <em>clean!</em></h1>
+<p id="endStats"></p>
+<button id="ngPlusBtn">New Game+ (tougher dust, richer pay)</button>
+<p><button id="keepPlayingBtn" style="background:transparent;color:var(--paper);border:1px solid var(--line)">Keep playing</button></p>
+</div></div>
 <div class="overlay" id="shop" hidden>
   <div class="sheet">
     <h2>Upgrade shop</h2><div class="sub">Balance: <b id="shopCredits">0</b> credits · the Department reimburses nothing. Good luck.</div>
@@ -84,19 +115,48 @@ button:focus-visible{outline:3px solid var(--accent2);outline-offset:3px}
 <script type="module">
 import * as THREE from 'three';
 
+/* ---------- config: every balance number lives here ---------- */
+const CONFIG={
+ saleValue:2,                 // credits per dust unit (before combo / zone / NG+)
+ combo:{gainPerSec:7,decaySec:1.6,perTier:18,maxMult:5},
+ tools:null,                  // filled from TOOLS below
+ helper:{drone:{radius:2.2,rate:13,speed:6.5,capacity:25,cost:400,costStep:350,max:5},
+         robot:{radius:3.1,rate:24,speed:3.6,capacity:40,cost:900,costStep:700,max:4},
+         truck:{radius:5.4,rate:34,speed:4.6,capacity:120,cost:2500,max:1}},
+ manualTruck:{radius:4.2,rate:17,maxSpeed:13},   // free, but weaker than mid tools (was 70/s!)
+ storage:{start:30,step:25,baseCost:40,costStep:55},
+ boots:{baseCost:70,costStep:90,maxSpeed:13,step:1.2},
+ depot:{sellRadius:4.4,cooldown:1.2,autoCollectRadius:16,autoCollectCost:600,fastSellCost:500,extraDepotCost:1500},
+ conveyor:{cost:800,transferRate:30,travelSec:6},
+ zones:[{name:'Base Flats',rMax:78,hardness:1,value:1,unlockCost:0,reward:300},
+        {name:'Crater Fields',rMax:150,hardness:.62,value:1.6,unlockCost:700,reward:1200},
+        {name:'Far Highlands',rMax:999,hardness:.38,value:2.6,unlockCost:2600,reward:4000}],
+ gold:{min:25,max:80,count:6},
+ milestones:[[.5,50],[1,100],[2,200],[4,400],[7,700],[12,1200],[20,2000],[35,3500],[55,6000],[80,10000],[95,15000]],
+};
 /* ---------- state ---------- */
 const TOOLS=[
- {name:'Toothbrush',icon:'🪥',radius:1.9,rate:9,cost:0},
- {name:'Hand brush',icon:'🧹',radius:2.7,rate:16,cost:40},
- {name:'Push broom',icon:'🧹',radius:3.9,rate:27,cost:220},
- {name:'Dust vacuum',icon:'🌀',radius:5.2,rate:45,cost:650},
- {name:'Lunar sweeper',icon:'🚜',radius:7.2,rate:78,cost:1800},
- {name:'Orbital scrubber',icon:'🛰️',radius:9.5,rate:135,cost:5000},
- {name:'Push sweeper machine',icon:'🚜',radius:12,rate:210,cost:12000},
+ {name:'Toothbrush',icon:'🪥',radius:1.9,rate:9,cost:0,shape:'circle',sound:'scrub'},
+ {name:'Hand brush',icon:'🧹',radius:2.7,rate:16,cost:40,shape:'rect',sound:'scrub'},
+ {name:'Push broom',icon:'🧹',radius:3.9,rate:27,cost:220,shape:'rect',sound:'scrub'},
+ {name:'Dust vacuum',icon:'🌀',radius:5.2,rate:45,cost:650,shape:'cone',sound:'vacuum'},
+ {name:'Lunar sweeper',icon:'🚜',radius:7.2,rate:78,cost:1800,shape:'circle',sound:'disc'},
+ {name:'Orbital scrubber',icon:'🛰️',radius:9.5,rate:135,cost:5000,shape:'circle',sound:'hum'},
+ {name:'Push sweeper machine',icon:'🚜',radius:12,rate:210,cost:12000,shape:'rect',sound:'machine'},
 ];
-const S={credits:0,storage:0,capacity:30,tool:0,speed:7,ships:0,cleanedPx:0,started:false,drones:0,robots:0,truck:0};
+const S={credits:0,storage:0,capacity:CONFIG.storage.start,tool:0,speed:7,ships:0,started:false,drones:0,robots:0,truck:0,milestone:0,bankedMult:1,zonesUnlocked:1,depotAuto:0,depotFast:0,extraDepots:0,conveyor:0,truckUp:0,ngPlus:0,objectivesClaimed:[],stats:{playTime:0,dustSold:0,helperShips:0,goldFound:0},settings:{sensitivity:1,invertY:false,volume:.8,muted:false,quality:'high'},truckPos:null,playerPos:null,dustGrid:null,ended:false};
 try{Object.assign(S,JSON.parse(localStorage.getItem('motm-save')||'{}'))}catch(e){}
-const save=()=>{try{localStorage.setItem('motm-save',JSON.stringify({credits:S.credits,capacity:S.capacity,tool:S.tool,speed:S.speed,ships:S.ships,drones:S.drones,robots:S.robots,truck:S.truck}))}catch(e){}};
+S.settings=Object.assign({sensitivity:1,invertY:false,volume:.8,muted:false,quality:'high'},S.settings||{});
+S.stats=Object.assign({playTime:0,dustSold:0,helperShips:0,goldFound:0},S.stats||{});
+S.valueSum=S.valueSum||0;S.zonesRewarded=S.zonesRewarded||[];
+CONFIG.tools=TOOLS;
+let dustDirty=false;
+function save(){try{const {started,...rest}=S;
+  rest.truckPos=window.__truckPos||S.truckPos;rest.playerPos=window.__playerPos||S.playerPos;
+  if(window.__gridB64)rest.dustGrid=window.__gridB64();
+  localStorage.setItem('motm-save',JSON.stringify(rest))}catch(e){}}
+setInterval(()=>{if(S.started)save()},5000);
+addEventListener('beforeunload',()=>save());
 const $=id=>document.getElementById(id);
 
 /* ---------- scene ---------- */
@@ -162,15 +222,111 @@ ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 const dustTex=new THREE.CanvasTexture(dustC);dustTex.anisotropy=renderer.capabilities.getMaxAnisotropy();dustTex.colorSpace=THREE.SRGBColorSpace;
 const dust=new THREE.Mesh(new THREE.CircleGeometry(WORLD/2,64),new THREE.MeshStandardMaterial({map:dustTex,transparent:true,roughness:1,depthWrite:false}));
 dust.rotation.x=-Math.PI/2;dust.position.y=.02;dust.receiveShadow=true;scene.add(dust);
+
+/* ---------- dust grid: low-res truth for cleaned %, zones, helper seeking ----------
+   220x220 cells of 2m. Cell value 0..1 = dust remaining. Only cells whose centre
+   is inside the playable circle count, so 100% is exactly reachable. */
+const GRID=220,CELL=WORLD/GRID,CELL_UNITS=6;
+const dustGrid=new Float32Array(GRID*GRID);
+const cellZone=new Uint8Array(GRID*GRID);
+let gridTotal=0,gridRemaining=0;
+const zoneOf=r=>r<=CONFIG.zones[0].rMax?0:r<=CONFIG.zones[1].rMax?1:2;
+for(let gy=0;gy<GRID;gy++)for(let gx=0;gx<GRID;gx++){
+ const x=(gx+.5)*CELL-WORLD/2,z=(gy+.5)*CELL-WORLD/2,r=Math.hypot(x,z),i=gy*GRID+gx;
+ cellZone[i]=zoneOf(r);
+ if(r<WORLD/2-2){dustGrid[i]=1;gridTotal+=1}}
+gridRemaining=gridTotal;
+const cellIndex=(x,z)=>{const gx=Math.floor((x+WORLD/2)/CELL),gy=Math.floor((z+WORLD/2)/CELL);
+ return (gx<0||gy<0||gx>=GRID||gy>=GRID)?-1:gy*GRID+gx};
+function cleanedFrac(){if(gridRemaining<gridTotal*1e-6)gridRemaining=0;
+ return gridTotal?Math.max(0,Math.min(1,1-gridRemaining/gridTotal)):0}
+window.__gridB64=()=>{const bytes=new Uint8Array(GRID*GRID);
+ for(let i=0;i<bytes.length;i++)bytes[i]=Math.round(dustGrid[i]*255);
+ let bin='';for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
+ return btoa(bin)};
+function loadGrid(b64){try{const bin=atob(b64);if(bin.length!==GRID*GRID)return false;
+ gridRemaining=0;for(let i=0;i<bin.length;i++){dustGrid[i]=bin.charCodeAt(i)/255;gridRemaining+=dustGrid[i]}
+ return true}catch(e){return false}}
+if(S.dustGrid)loadGrid(S.dustGrid);
+/* repaint the visual dust canvas from the grid (after load / NG+) */
+function repaintDust(){ux.clearRect(0,0,TEX,TEX);const px=TEX/GRID;
+ for(let gy=0;gy<GRID;gy++)for(let gx=0;gx<GRID;gx++){const v=dustGrid[gy*GRID+gx];
+  if(v<=0.01)continue;ux.fillStyle=`rgba(148,150,168,${(.88*v).toFixed(3)})`;
+  ux.fillRect(gx*px,gy*px,px+1,px+1)}
+ dustDirty=true}
+if(S.dustGrid)repaintDust();
+/* erase visual dust + mark texture for throttled upload */
+function eraseVisual(x,z,radius){const [px,py]=toPx(x,z),r=radius/WORLD*TEX;
+ ux.globalCompositeOperation='destination-out';
+ const g=ux.createRadialGradient(px,py,0,px,py,r);
+ g.addColorStop(0,'rgba(0,0,0,.9)');g.addColorStop(.75,'rgba(0,0,0,.55)');g.addColorStop(1,'rgba(0,0,0,0)');
+ ux.fillStyle=g;ux.beginPath();ux.arc(px,py,r,0,7);ux.fill();
+ ux.globalCompositeOperation='source-over';dustDirty=true}
+/* Unified sweeping. shape: 'circle'|'rect'|'cone'. addFn(units,valueFactor)->accepted units.
+   Checks EVERY cell under the brush, so edges clean. Returns dust units gained. */
+function sweepArea(x,z,radius,rate,dt,shape,heading,addFn){
+ const cells=[];const span=Math.ceil(radius/CELL);
+ const cgx=Math.floor((x+WORLD/2)/CELL),cgy=Math.floor((z+WORLD/2)/CELL);
+ let weightSum=0;
+ for(let gy=cgy-span;gy<=cgy+span;gy++)for(let gx=cgx-span;gx<=cgx+span;gx++){
+  if(gx<0||gy<0||gx>=GRID||gy>=GRID)continue;
+  const cx=(gx+.5)*CELL-WORLD/2,cz=(gy+.5)*CELL-WORLD/2;
+  const dx=cx-x,dz=cz-z,d=Math.hypot(dx,dz);
+  let w=0;
+  if(shape==='rect'){const fx=Math.sin(heading),fz=Math.cos(heading);
+   const along=dx*fx+dz*fz,side=Math.abs(dx*fz-dz*fx);
+   if(Math.abs(along)<=radius*.45&&side<=radius)w=1-side/radius*.4}
+  else if(shape==='cone'){const fx=Math.sin(heading),fz=Math.cos(heading);
+   const along=dx*fx+dz*fz,side=Math.abs(dx*fz-dz*fx);
+   if(along>=-radius*.2&&along<=radius&&side<=radius*.35+along*.45)w=1-d/(radius*1.25)}
+  else if(d<=radius)w=1-d/radius*.55;
+  if(w<=0)continue;
+  const i=gy*GRID+gx;
+  if(dustGrid[i]<=0.001)continue;
+  if(cellZone[i]>=S.zonesUnlocked)continue;      // locked zone: dust too tough / fenced
+  cells.push([i,w]);weightSum+=w}
+ if(!cells.length||weightSum<=0)return 0;
+ let gained=0,valueWeighted=0;
+ const budget=rate*dt;                            // dust units this tick at full dust
+ for(const [i,w] of cells){
+  const zone=CONFIG.zones[cellZone[i]];
+  const want=budget*(w/weightSum)*zone.hardness/(1+S.ngPlus*.35);
+  const dv=Math.min(dustGrid[i],want/CELL_UNITS);
+  if(dv<=0)continue;
+  const units=dv*CELL_UNITS;
+  const accepted=addFn(units,zone.value);
+  if(accepted<=0)break;                            // storage full: stop removing
+  const usedDv=dv*(accepted/units);
+  dustGrid[i]-=usedDv;if(dustGrid[i]<0.02){gridRemaining-=dustGrid[i];dustGrid[i]=0}
+  gridRemaining-=usedDv;gained+=accepted;valueWeighted+=accepted*zone.value}
+ if(gained>0)eraseVisual(x,z,radius);
+ return gained;
+}
+
 const totalPx=TEX*TEX;
 const toPx=(x,z)=>[ (x/WORLD+.5)*TEX, (z/WORLD+.5)*TEX ];
 
+/* ---------- collision: simple circle colliders ---------- */
+const colliders=[];
+function addCollider(x,z,r){colliders.push({x,z,r})}
+function resolveCollisions(pos,rad){
+ for(const c of colliders){const dx=pos.x-c.x,dz=pos.z-c.z,d=Math.hypot(dx,dz),min=c.r+rad;
+  if(d>0.001&&d<min){pos.x=c.x+dx/d*min;pos.z=c.z+dz/d*min}
+  else if(d<=0.001){pos.x=c.x+min}}
+ const d=Math.hypot(pos.x,pos.z),max=WORLD/2-4;
+ if(d>max){pos.x*=max/d;pos.z*=max/d}}
+function steerAround(pos,tx,tz,rad){ /* helpers: push target sideways if a collider blocks the way */
+ let ax=0,az=0;const dx=tx-pos.x,dz=tz-pos.z,dist=Math.hypot(dx,dz)||1;
+ for(const c of colliders){const cx=c.x-pos.x,cz=c.z-pos.z,cd=Math.hypot(cx,cz);
+  if(cd<c.r+rad+3.5&&cd>0.01){const ahead=(cx*dx+cz*dz)/dist;
+   if(ahead>0){const side=(cx*dz-cz*dx)>0?-1:1;ax+=(-dz/dist)*side*2.2;az+=(dx/dist)*side*2.2}}}
+ return [tx+ax*4,tz+az*4]}
 /* rocks + hills */
 const rockMat=new THREE.MeshStandardMaterial({color:0x777c85,roughness:1,flatShading:true});
 for(let i=0;i<170;i++){const a=Math.random()*Math.PI*2,r=18+Math.random()*185,s=.4+Math.random()*2.6;
  const rock=new THREE.Mesh(new THREE.IcosahedronGeometry(s,0),new THREE.MeshStandardMaterial({color:new THREE.Color().setHSL(.6,.05,.42+Math.random()*.2),roughness:1,flatShading:true}));
  rock.position.set(Math.cos(a)*r,s*.35,Math.sin(a)*r);rock.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3);
- rock.castShadow=rock.receiveShadow=true;scene.add(rock)}
+ rock.castShadow=rock.receiveShadow=true;scene.add(rock);if(s>0.85)addCollider(rock.position.x,rock.position.z,s*.85)}
 for(let i=0;i<14;i++){const a=i/14*Math.PI*2+Math.random()*.3;
  const hill=new THREE.Mesh(new THREE.SphereGeometry(30+Math.random()*24,28,18),new THREE.MeshStandardMaterial({color:0xb9bcc9,roughness:1}));hill.scale.y=.34+Math.random()*.16;
  hill.position.set(Math.cos(a)*285,0,Math.sin(a)*285);hill.scale.x=hill.scale.z=1.9;scene.add(hill)}
@@ -208,7 +364,7 @@ pad.position.y=.11;pad.receiveShadow=true;depot.add(pad);
 const ring=new THREE.Mesh(new THREE.TorusGeometry(4.2,.09,10,60),new THREE.MeshBasicMaterial({color:0xffb02e}));
 ring.rotation.x=Math.PI/2;ring.position.y=.24;depot.add(ring);
 const hut=new THREE.Mesh(new THREE.BoxGeometry(4.6,2.6,3.4),new THREE.MeshStandardMaterial({color:0xd8d3c4,roughness:.6}));
-hut.position.set(0,1.5,-4.6);hut.castShadow=true;depot.add(hut);
+hut.position.set(0,1.5,-4.6);hut.castShadow=true;depot.add(hut);addCollider(0,-10.6,3.1);
 const hutRoof=new THREE.Mesh(new THREE.CylinderGeometry(2.4,2.4,4.8,20,1,false,0,Math.PI),new THREE.MeshStandardMaterial({color:0xb8432f,roughness:.6,side:THREE.DoubleSide}));
 hutRoof.rotation.z=Math.PI/2;hutRoof.rotation.y=Math.PI/2;hutRoof.position.set(0,2.8,-4.6);depot.add(hutRoof);
 {const winMat=new THREE.MeshBasicMaterial({color:0xffd98a});
@@ -249,6 +405,7 @@ flag.position.set(5.98,2.25,2);scene.add(flag);
   const door=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.9,.18),dark);door.position.set(0,1.35,2.05);g.add(door);
   scene.add(g);return g}
  habitat(-17,-16,.5);habitat(18,-20,-.45,11);habitat(-26,4,1.15,7.5);
+ addCollider(-17,-16,5.2);addCollider(18,-20,6);addCollider(-26,4,4.4);addCollider(0,-30,8.6);
  /* HQ building */
  const hq=new THREE.Group();hq.position.set(0,0,-30);scene.add(hq);
  const main=new THREE.Mesh(new THREE.BoxGeometry(15,6.4,7),white);main.position.y=3.2;main.castShadow=true;hq.add(main);
@@ -269,6 +426,7 @@ flag.position.set(5.98,2.25,2);scene.add(flag);
   trim.rotation.x=Math.PI/2;trim.position.y=.26;g.add(trim);
   scene.add(g)}
  solar(-15,10,.4);solar(-20,15,.4);solar(-11,16,.4);solar(16,12,-.4);solar(21,17,-.4);
+ [[-15,10],[-20,15],[-11,16],[16,12],[21,17]].forEach(([x,z])=>addCollider(x,z,1.8));
  /* storage tanks */
  [[24,-6],[27.5,-9]].forEach(([x,z])=>{
   const tank=new THREE.Mesh(new THREE.SphereGeometry(2.3,24,18),white);
@@ -276,31 +434,63 @@ flag.position.set(5.98,2.25,2);scene.add(flag);
   const band=new THREE.Mesh(new THREE.TorusGeometry(2.32,.14,10,36),orange);
   band.rotation.x=Math.PI/2;band.position.set(x,2.7,z);scene.add(band);
   const legs=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.9,1.1,10),dark);
-  legs.position.set(x,.55,z);scene.add(legs)});
+  legs.position.set(x,.55,z);scene.add(legs);addCollider(x,z,2.7)});
  /* light poles around base */
  [[-9,-9],[9,-9],[-12,2],[12,2],[0,10]].forEach(([x,z])=>{
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,3.6),dark);
   pole.position.set(x,1.8,z);scene.add(pole);
   const bulb=new THREE.Mesh(new THREE.SphereGeometry(.2,12,12),new THREE.MeshBasicMaterial({color:0xffe2a8}));
   bulb.position.set(x,3.7,z);scene.add(bulb);
-  const l=new THREE.PointLight(0xffd9a0,10,15,1.9);l.position.set(x,3.7,z);scene.add(l)});
+  addCollider(x,z,.45)});
 }
 
 /* ---------- tool viewmodel ---------- */
 const toolGroup=new THREE.Group();camera.add(toolGroup);scene.add(camera);
 toolGroup.position.set(.42,-.42,-.75);toolGroup.rotation.set(.5,-.25,.1);
 let toolMesh=null;
+let toolAnim=null;
 function buildTool(){
  if(toolMesh)toolGroup.remove(toolMesh);
- toolMesh=new THREE.Group();const t=S.tool;
- const handle=new THREE.Mesh(new THREE.CylinderGeometry(.022,.026,.62,10),new THREE.MeshStandardMaterial({color:t<2?0x2f6fd6:0x8a5a33,roughness:.5}));
- handle.rotation.x=1.15;toolMesh.add(handle);
- const headW=.09+t*.075;
- const head=new THREE.Mesh(new THREE.BoxGeometry(headW,.05,.16),new THREE.MeshStandardMaterial({color:t>=3?0x333a46:0xe8e2d2,roughness:.7}));
- head.position.set(0,-.24,-.28);toolMesh.add(head);
- const bristles=new THREE.Mesh(new THREE.BoxGeometry(headW,.07,.14),new THREE.MeshStandardMaterial({color:0xf4f1e8,roughness:1}));
- bristles.position.set(0,-.3,-.28);toolMesh.add(bristles);
- if(t>=3){const light=new THREE.PointLight(0x57c7ff,2.4,7);light.position.set(0,-.2,-.4);toolMesh.add(light)}
+ toolMesh=new THREE.Group();toolAnim=null;const t=S.tool;
+ const M=(c,r=.6)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+ const add=(mesh,x=0,y=0,z=0)=>{mesh.position.set(x,y,z);toolMesh.add(mesh);return mesh};
+ if(t===0){ /* toothbrush */
+  const hnd=add(new THREE.Mesh(new THREE.CylinderGeometry(.016,.02,.5,8),M(0x2f6fd6,.4)));hnd.rotation.x=1.2;
+  add(new THREE.Mesh(new THREE.BoxGeometry(.055,.035,.13),M(0xf4f6f8,.4)),0,-.2,-.24);
+  add(new THREE.Mesh(new THREE.BoxGeometry(.05,.045,.11),M(0x9fd8ff,.9)),0,-.245,-.24);
+ }else if(t===1){ /* hand brush */
+  const hnd=add(new THREE.Mesh(new THREE.CylinderGeometry(.025,.03,.55,8),M(0x8a5a33,.6)));hnd.rotation.x=1.15;
+  add(new THREE.Mesh(new THREE.BoxGeometry(.24,.05,.15),M(0xe8b13c,.6)),0,-.23,-.26);
+  add(new THREE.Mesh(new THREE.BoxGeometry(.24,.08,.13),M(0xff8c1a,.95)),0,-.29,-.26);
+ }else if(t===2){ /* push broom, wide */
+  const hnd=add(new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.85,8),M(0x6b7280,.5)));hnd.rotation.x=1.05;hnd.position.y=.08;
+  add(new THREE.Mesh(new THREE.BoxGeometry(.62,.06,.14),M(0x39414e,.5)),0,-.28,-.3);
+  add(new THREE.Mesh(new THREE.BoxGeometry(.62,.1,.12),M(0xff8c1a,.95)),0,-.35,-.3);
+ }else if(t===3){ /* vacuum: hose + canister + nozzle */
+  const can=add(new THREE.Mesh(new THREE.CylinderGeometry(.13,.15,.34,14),M(0x2f6fd6,.4)),.16,-.18,.05);
+  const hose=add(new THREE.Mesh(new THREE.TorusGeometry(.22,.032,8,20,Math.PI*1.2),M(0x232a35,.7)),.02,-.12,-.1);
+  hose.rotation.set(.4,.5,1.2);
+  const noz=add(new THREE.Mesh(new THREE.ConeGeometry(.14,.3,14),M(0x39414e,.5)),0,-.3,-.34);noz.rotation.x=-1.9;
+  const glow=add(new THREE.Mesh(new THREE.CircleGeometry(.1,14),new THREE.MeshBasicMaterial({color:0x57c7ff})),0,-.36,-.42);
+  glow.rotation.x=-.6;toolAnim={kind:'pulse',mesh:glow};
+ }else if(t===4){ /* lunar sweeper: spinning disc */
+  const hnd=add(new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.7,8),M(0x39414e,.5)));hnd.rotation.x=1.1;
+  const disc=add(new THREE.Mesh(new THREE.CylinderGeometry(.3,.38,.09,22),M(0xff8c1a,.9)),0,-.34,-.34);
+  add(new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.12,14),M(0xf4f6f8,.4)),0,-.26,-.34);
+  toolAnim={kind:'spinY',mesh:disc};
+ }else if(t===5){ /* orbital scrubber: floating ring */
+  const ringM=add(new THREE.Mesh(new THREE.TorusGeometry(.26,.045,10,32),M(0x57c7ff,.3)),0,-.24,-.36);
+  ringM.rotation.x=Math.PI/2.3;
+  const core=add(new THREE.Mesh(new THREE.SphereGeometry(.09,14,12),new THREE.MeshBasicMaterial({color:0xbfe9ff})),0,-.24,-.36);
+  toolAnim={kind:'orbit',mesh:ringM,core};
+ }else{ /* push sweeper machine */
+  add(new THREE.Mesh(new THREE.BoxGeometry(.52,.34,.62),M(0xf4f6f8,.4)),0,-.22,-.3);
+  add(new THREE.Mesh(new THREE.BoxGeometry(.54,.1,.2),M(0xff7a1a,.5)),0,-.12,-.3);
+  const roller=add(new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,.56,16),M(0xff8c1a,.95)),0,-.42,-.52);
+  roller.rotation.z=Math.PI/2;
+  const hnd=add(new THREE.Mesh(new THREE.CylinderGeometry(.02,.02,.6,8),M(0x232a35,.5)),0,.02,.02);hnd.rotation.x=.9;
+  toolAnim={kind:'spinX',mesh:roller};
+ }
  toolGroup.add(toolMesh);
 }
 buildTool();
@@ -320,25 +510,56 @@ sweepRing.rotation.x=Math.PI/2;sweepRing.position.y=.06;sweepRing.visible=false;
 /* ---------- controls ---------- */
 let yaw=0,pitch=-.12,keys={},sweeping=false,locked=false;
 addEventListener('keydown',e=>{keys[e.code]=true;
- if(e.code==='KeyB')toggleShop();
+ if(e.code==='KeyB'&&$('pause').hidden)toggleShop();
+ if(!$('shop').hidden&&/^Digit[0-9]$/.test(e.code)){
+  const idx=(+e.code.slice(5)+9)%10,u=UPGRADES[idx];
+  if(u){const c=u.cost();if(c!==null&&S.credits>=c){S.credits-=c;u.buy();save();hud();renderShop();blip(990,.1,'triangle',.06)}}}
+ if(e.code==='Escape'&&S.started)togglePause();
  if(e.code==='Space')sweeping=true});
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space')sweeping=false});
-addEventListener('mousedown',e=>{if(S.started&&$('shop').hidden)sweeping=true});
-addEventListener('mouseup',()=>sweeping=false);
+addEventListener('mousedown',e=>{if(e.button===0&&S.started&&$('shop').hidden&&$('pause').hidden)sweeping=true});
+addEventListener('mouseup',e=>{if(e.button===0)sweeping=false});
+addEventListener('blur',()=>{keys={};sweeping=false});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){keys={};sweeping=false}});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;
  /* pointer lock is optional: drag-look fallback keeps playing */});
 addEventListener('mousemove',e=>{if(!locked&&!S.started)return;if(!locked&&$('shop').hidden===false)return;
- yaw-=e.movementX*.0021;pitch=Math.max(-1.25,Math.min(1.25,pitch-e.movementY*.0021))});
-$('play').onclick=()=>{$('menu').hidden=true;S.started=true;renderer.domElement.requestPointerLock()};
+ const sens=.0021*S.settings.sensitivity;
+ yaw-=e.movementX*sens;pitch=Math.max(-1.25,Math.min(1.25,pitch-(S.settings.invertY?-1:1)*e.movementY*sens))});
+$('play').onclick=()=>{ensureAudio();$('menu').hidden=true;S.started=true;renderer.domElement.requestPointerLock()};
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 
+/* ---------- pause menu + settings ---------- */
+let paused=false;
+function applySettings(){const st=S.settings;
+ if(window.__masterGain)window.__masterGain.gain.value=st.muted?0:st.volume;
+ const q=st.quality;
+ renderer.setPixelRatio(q==='low'?1:q==='med'?Math.min(devicePixelRatio,1.5):Math.min(devicePixelRatio,2));
+ renderer.shadowMap.enabled=q!=='low';sun.castShadow=q!=='low';
+ $('setSens').value=st.sensitivity;$('setInvert').checked=st.invertY;
+ $('setVol').value=st.volume;$('setMute').checked=st.muted;$('setQuality').value=st.quality}
+function togglePause(force){
+ const show=force!==undefined?force:$('pause').hidden;
+ if(show&&(!$('shop').hidden||!$('menu').hidden))return;
+ $('pause').hidden=!show;paused=show;keys={};sweeping=false;
+ if(show){applySettings();if(document.exitPointerLock)document.exitPointerLock()}
+ else if(S.started&&!document.body.classList.contains('touch'))renderer.domElement.requestPointerLock()}
+$('resumeBtn').onclick=()=>togglePause(false);
+$('setSens').oninput=e=>{S.settings.sensitivity=+e.target.value;save()};
+$('setInvert').onchange=e=>{S.settings.invertY=e.target.checked;save()};
+$('setVol').oninput=e=>{S.settings.volume=+e.target.value;applySettings();save()};
+$('setMute').onchange=e=>{S.settings.muted=e.target.checked;applySettings();save()};
+$('setQuality').onchange=e=>{S.settings.quality=e.target.value;applySettings();save()};
+let resetArmed=false;
+$('resetBtn').onclick=()=>{if(!resetArmed){resetArmed=true;$('resetBtn').textContent='Tap again to erase EVERYTHING';return}
+ localStorage.removeItem('motm-save');location.reload()};
 /* ---------- HUD / toast ---------- */
 let toastT;
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');
  clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
 function hud(){const t=TOOLS[S.tool];
  $('credits').innerHTML=`${Math.floor(S.credits)} <small>credits</small>`;
- $('cleaned').textContent=(S.cleanedPx/totalPx*100).toFixed(1)+'%';
+ $('cleaned').textContent=(cleanedFrac()*100).toFixed(1)+'%';
  $('ships').textContent=S.ships;$('toolstat').textContent=t.name;
  $('toolname').innerHTML=`${t.icon} <span>${t.name}</span> · storage ${Math.floor(S.storage)} / ${S.capacity}`;
  $('fill').style.width=(S.storage/S.capacity*100)+'%';
@@ -348,27 +569,47 @@ function hud(){const t=TOOLS[S.tool];
 /* ---------- shop ---------- */
 const UPGRADES=[
  {id:'tool',name:()=>TOOLS[S.tool+1]?`${TOOLS[S.tool+1].icon} ${TOOLS[S.tool+1].name}`:'Best tool owned',
-  desc:()=>TOOLS[S.tool+1]?`Bigger sweep radius, faster cleaning`:'The Department is impressed.',
+  desc:()=>TOOLS[S.tool+1]?`Radius ${TOOLS[S.tool].radius}m → ${TOOLS[S.tool+1].radius}m · rate ${TOOLS[S.tool].rate} → ${TOOLS[S.tool+1].rate} dust/s · shape ${TOOLS[S.tool+1].shape}`:'The Department is impressed.',
   cost:()=>TOOLS[S.tool+1]?TOOLS[S.tool+1].cost:null,
   buy:()=>{S.tool++;buildTool();toast(`New tool: ${TOOLS[S.tool].name}`)}},
- {id:'cap',name:()=>'🎒 Bigger storage',desc:()=>`Carry ${S.capacity} → ${S.capacity+25} dust per trip`,
-  cost:()=>40+Math.floor((S.capacity-30)/25)*55,buy:()=>{S.capacity+=25;toast('Storage upgraded')}},
- {id:'speed',name:()=>'🥾 Moon boots',desc:()=>`Move faster across the surface`,
-  cost:()=>S.speed>=13?null:70+Math.floor((S.speed-7)*90),buy:()=>{S.speed+=1.2;toast('Moon boots fitted')}},
-,{id:'drone',name:()=>'🛸 Sweeping drone ('+S.drones+'/5)',desc:()=>'Flies around sweeping dust on its own',
-  cost:()=>S.drones>=5?null:400+S.drones*350,buy:()=>{S.drones++;spawnHelpers();toast('Drone deployed')}},
- {id:'robot',name:()=>'🧑‍🚀 Astronaut crew ('+S.robots+'/4)',desc:()=>'A crewmate who sweeps beside you, wide brush',
-  cost:()=>S.robots>=4?null:900+S.robots*700,buy:()=>{S.robots++;spawnHelpers();toast('Crewmate joined!')}},
- {id:'truck',name:()=>'🚛 Automatic sweep truck',desc:()=>'Huge rolling brush, cleans whole lanes by itself',
-  cost:()=>S.truck?null:2500,buy:()=>{S.truck=1;spawnHelpers();toast('Sweep truck rolling!')}},
+ {id:'cap',name:()=>'🎒 Bigger storage',desc:()=>`Capacity ${S.capacity} → ${S.capacity+CONFIG.storage.step} dust per trip`,
+  cost:()=>CONFIG.storage.baseCost+Math.floor((S.capacity-CONFIG.storage.start)/CONFIG.storage.step)*CONFIG.storage.costStep,buy:()=>{S.capacity+=CONFIG.storage.step;toast('Storage upgraded')}},
+ {id:'speed',name:()=>'🥾 Moon boots',desc:()=>`Speed ${S.speed.toFixed(1)} → ${(S.speed+CONFIG.boots.step).toFixed(1)} m/s`,
+  cost:()=>S.speed>=CONFIG.boots.maxSpeed?null:CONFIG.boots.baseCost+Math.floor((S.speed-7)/CONFIG.boots.step)*CONFIG.boots.costStep,buy:()=>{S.speed+=CONFIG.boots.step;toast('Moon boots fitted')}},
+,{id:'drone',name:()=>'🛸 Sweeping drone ('+S.drones+'/5)',desc:()=>`Radius ${CONFIG.helper.drone.radius}m · ${CONFIG.helper.drone.rate} dust/s · own ${CONFIG.helper.drone.capacity} storage, sells itself`,
+  cost:()=>S.drones>=CONFIG.helper.drone.max?null:CONFIG.helper.drone.cost+S.drones*CONFIG.helper.drone.costStep,buy:()=>{S.drones++;spawnHelpers();toast('Drone deployed')}},
+ {id:'robot',name:()=>'🧑‍🚀 Astronaut crew ('+S.robots+'/4)',desc:()=>`Radius ${CONFIG.helper.robot.radius}m · ${CONFIG.helper.robot.rate} dust/s · own ${CONFIG.helper.robot.capacity} storage, sells itself`,
+  cost:()=>S.robots>=CONFIG.helper.robot.max?null:CONFIG.helper.robot.cost+S.robots*CONFIG.helper.robot.costStep,buy:()=>{S.robots++;spawnHelpers();toast('Crewmate joined!')}},
+ {id:'truckup',name:()=>'🔧 Your truck: bigger brush ('+S.truckUp+'/3)',
+  desc:()=>`Manual truck rate ${Math.round(CONFIG.manualTruck.rate*(1+S.truckUp*.6))} → ${Math.round(CONFIG.manualTruck.rate*(1+(S.truckUp+1)*.6))} dust/s`,
+  cost:()=>S.truckUp>=3?null:350+S.truckUp*450,buy:()=>{S.truckUp++;toast('Truck brush upgraded')}},
+ {id:'zone',name:()=>S.zonesUnlocked<3?'🗺️ Unlock zone: '+CONFIG.zones[S.zonesUnlocked].name:'🗺️ All zones unlocked',
+  desc:()=>S.zonesUnlocked<3?`Tougher dust, pays x${CONFIG.zones[S.zonesUnlocked].value}. Finish reward ${CONFIG.zones[S.zonesUnlocked].reward} credits`:'The whole Moon is yours to clean.',
+  cost:()=>S.zonesUnlocked<3?CONFIG.zones[S.zonesUnlocked].unlockCost:null,
+  buy:()=>{S.zonesUnlocked++;toast('🗺️ Zone unlocked: '+CONFIG.zones[S.zonesUnlocked-1].name);blip(880,.2,'triangle',.07)}},
+ {id:'auto',name:()=>'🧲 Depot auto-collect',
+  desc:()=>`Sell from ${CONFIG.depot.sellRadius}m → ${CONFIG.depot.autoCollectRadius}m away`,
+  cost:()=>S.depotAuto?null:CONFIG.depot.autoCollectCost,buy:()=>{S.depotAuto=1;toast('Auto-collect installed')}},
+ {id:'fast',name:()=>'⚡ Faster depot selling',
+  desc:()=>`Sell cooldown ${CONFIG.depot.cooldown}s → ${(CONFIG.depot.cooldown/2.5).toFixed(2)}s`,
+  cost:()=>S.depotFast?null:CONFIG.depot.fastSellCost,buy:()=>{S.depotFast=1;toast('Depot upgraded')}},
+ {id:'depot2',name:()=>'🏭 Extra depot ('+S.extraDepots+'/2)',
+  desc:()=>'A second/third depot far from base, shorter trips',
+  cost:()=>S.extraDepots>=2?null:CONFIG.depot.extraDepotCost+S.extraDepots*1200,
+  buy:()=>{S.extraDepots++;buildExtraDepots();toast('New depot online!')}},
+ {id:'conveyor',name:()=>'🎞️ Conveyor belt',
+  desc:()=>'Drop dust on the pad by the base; the belt carries it to the depot and pays you',
+  cost:()=>S.conveyor?null:CONFIG.conveyor.cost,buy:()=>{S.conveyor=1;buildConveyor();toast('Conveyor running!')}},
+ {id:'truck',name:()=>'🚛 Automatic sweep truck',desc:()=>`Radius ${CONFIG.helper.truck.radius}m · ${CONFIG.helper.truck.rate} dust/s · own ${CONFIG.helper.truck.capacity} storage`,
+  cost:()=>S.truck?null:CONFIG.helper.truck.cost,buy:()=>{S.truck=1;spawnHelpers();toast('Sweep truck rolling!')}},
 ];
 function renderShop(){$('shopCredits').textContent=Math.floor(S.credits);
  $('items').innerHTML=UPGRADES.map((u,i)=>{const c=u.cost();
-  return `<div class="item"><div><h3>${u.name()}</h3><p>${u.desc()}</p></div>
+  return `<div class="item"><div><h3><span style="opacity:.55">${(i+1)%10}.</span> ${u.name()}</h3><p>${u.desc()}</p></div>
   <button data-i="${i}" ${c===null||S.credits<c?'disabled':''}>${c===null?'MAX':c+' credits'}</button></div>`}).join('');
  $('items').querySelectorAll('button').forEach(b=>b.onclick=()=>{const u=UPGRADES[+b.dataset.i],c=u.cost();
   if(c===null||S.credits<c)return;S.credits-=c;u.buy();save();hud();renderShop()})}
-function toggleShop(){const sh=$('shop');
+function toggleShop(){if(paused)return;const sh=$('shop');
  if(sh.hidden){renderShop();sh.hidden=false;document.exitPointerLock&&document.exitPointerLock()}
  else{sh.hidden=true;if(S.started)renderer.domElement.requestPointerLock()}}
 $('closeShop').onclick=toggleShop;
@@ -387,8 +628,8 @@ function makeDrone(){const g=new THREE.Group();
   const rot=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.02,20),new THREE.MeshBasicMaterial({color:0xdfe9f5,transparent:true,opacity:.45}));
   rot.position.set(x,.16,z);g.add(rot);rotors.push(rot)});
  const brush=new THREE.Mesh(new THREE.CylinderGeometry(.5,.62,.22,18),mat(0xffb02e,.9));brush.position.y=-.42;g.add(brush);
- const light=new THREE.PointLight(0x57c7ff,7,9,1.8);light.position.y=-.3;g.add(light);
- g.userData={kind:'drone',rotors,brush,radius:2.2,rate:13,speed:6.5,hover:1.15,angle:Math.random()*7,tx:0,tz:0,timer:0};
+ 
+ g.userData={kind:'drone',rotors,brush,radius:CONFIG.helper.drone.radius,rate:CONFIG.helper.drone.rate,speed:CONFIG.helper.drone.speed,hover:1.15,angle:Math.random()*7,tx:0,tz:0,timer:0};
  return g}
 
 function makeAstronaut(stripeColor){
@@ -420,7 +661,7 @@ function makeAstronaut(stripeColor){
  brush.position.set(0,.14,.78);g.add(brush);
  const handle=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,1.15),grey);
  handle.rotation.x=.8;handle.position.set(0,.62,.45);g.add(handle);
- g.userData={kind:'robot',brush,arms,legs,radius:3.1,rate:24,speed:3.6,hover:0,angle:Math.random()*7,tx:0,tz:0,timer:0,phase:Math.random()*7};
+ g.userData={kind:'robot',brush,arms,legs,radius:CONFIG.helper.robot.radius,rate:CONFIG.helper.robot.rate,speed:CONFIG.helper.robot.speed,hover:0,angle:Math.random()*7,tx:0,tz:0,timer:0,phase:Math.random()*7};
  return g}
 
 function makeRobotOld(){const g=new THREE.Group();
@@ -451,32 +692,37 @@ function makeTruck(){const g=new THREE.Group();
  [[-1.25,2.2],[1.25,2.2],[-1.25,-1.7],[1.25,-1.7]].forEach(([x,z])=>{
   const w=new THREE.Mesh(new THREE.CylinderGeometry(.58,.58,.42,20),mat(0x1c2027,.9));
   w.rotation.z=Math.PI/2;w.position.set(x,.58,z);w.castShadow=true;g.add(w);wheels.push(w)});
- [-0.8,0.8].forEach(x=>{const hl=new THREE.PointLight(0xffe2a8,16,17,1.8);hl.position.set(x,1.25,3.4);g.add(hl);
+ [-0.8,0.8].forEach(x=>{
   const bulb=new THREE.Mesh(new THREE.SphereGeometry(.14,10,10),new THREE.MeshBasicMaterial({color:0xffe2a8}));bulb.position.set(x,1.25,3.24);g.add(bulb)});
  const sign=textSprite('SWEEP TRUCK','#ffb02e',44);sign.scale.set(6.4,1,1);sign.position.set(0,4.1,-.4);g.add(sign);
- g.userData={kind:'truck',brush,wheels,radius:5.4,rate:60,speed:4.6,hover:0,angle:0,tx:0,tz:0,timer:0};
+ g.userData={kind:'truck',brush,wheels,radius:CONFIG.helper.truck.radius,rate:CONFIG.helper.truck.rate,speed:CONFIG.helper.truck.speed,hover:0,angle:0,tx:0,tz:0,timer:0};
  return g}
 function spawnHelpers(){
- const want=[...Array(S.drones).fill('drone'),...Array(S.robots).fill('robot'),...(S.truck?['truck']:[])];
- while(helpers.length<want.length){const kind=want[helpers.length];
-  const g=kind==='drone'?makeDrone():kind==='robot'?makeAstronaut([0xffb02e,0x14b8c4,0xe84393,0x7c5cff][helpers.length%4]):makeTruck();
+ const want={drone:S.drones,robot:S.robots,truck:S.truck?1:0};
+ const have={drone:0,robot:0,truck:0};
+ helpers.forEach(g=>have[g.userData.kind]++);
+ for(const kind of ['drone','robot','truck'])
+  while(have[kind]<want[kind]){have[kind]++;
+  const g=kind==='drone'?makeDrone():kind==='robot'?makeAstronaut([0xffb02e,0x14b8c4,0xe84393,0x7c5cff][have.robot%4]):makeTruck();
+  g.userData.storage=0;g.userData.capacity=CONFIG.helper[kind].capacity;g.userData.returning=false;
   const a=Math.random()*Math.PI*2,r=10+Math.random()*22;
   g.position.set(Math.cos(a)*r,g.userData.hover,Math.sin(a)*r);
   g.userData.tx=g.position.x;g.userData.tz=g.position.z;
-  scene.add(g);helpers.push(g)}
-}
+  scene.add(g);helpers.push(g)}}
 spawnHelpers();
 function updateHelpers(dt,time){
  for(const g of helpers){const u=g.userData;u.timer-=dt;
   const dx=u.tx-g.position.x,dz=u.tz-g.position.z,dist=Math.hypot(dx,dz);
-  if(dist<1.6||u.timer<=0){ /* pick a dusty target: random point, bias outward */
-   const a=Math.random()*Math.PI*2,r=8+Math.random()*82;
-   u.tx=Math.cos(a)*r;u.tz=Math.sin(a)*r;u.timer=14+Math.random()*10}
-  else{const vx=dx/dist*u.speed,vz=dz/dist*u.speed;
+  if(!u.returning&&(dist<1.6||u.timer<=0)){
+   const target=findDustyTarget(g.position.x,g.position.z);
+   u.tx=target.x;u.tz=target.z;u.timer=16+Math.random()*10}
+  else if(dist>0.01){const [stx,stz]=u.kind==='drone'?[u.tx,u.tz]:steerAround(g.position,u.tx,u.tz,u.kind==='truck'?2.4:1);
+   const sdx=stx-g.position.x,sdz=stz-g.position.z,sd=Math.hypot(sdx,sdz)||1;
+   const vx=sdx/sd*u.speed,vz=sdz/sd*u.speed;
    g.position.x+=vx*dt;g.position.z+=vz*dt;
    const targetYaw=Math.atan2(vx,vz);
    let dy=targetYaw-g.rotation.y;while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
-   g.rotation.y+=dy*Math.min(1,dt*2.4)}
+   g.rotation.y+=dy*Math.min(1,dt*2.4);if(u.kind!=='drone')resolveCollisions(g.position,u.kind==='truck'?2.4:.8)}
   if(u.kind==='drone'){g.position.y=u.hover+Math.sin(time*3+g.position.x)*.14;
    u.rotors.forEach(r=>r.rotation.y+=dt*38)}
   if(u.brush&&u.kind==='drone')u.brush.rotation.y+=dt*9;
@@ -484,62 +730,67 @@ function updateHelpers(dt,time){
   if(u.arms){const w=Math.sin(time*5.2+u.phase);u.arms[0].rotation.x=-.55+w*.4;u.arms[1].rotation.x=-.55-w*.4;
    u.legs[0].rotation.x=w*.55;u.legs[1].rotation.x=-w*.55;g.position.y=Math.abs(Math.sin(time*5.2+u.phase))*.09}
   if(u.wheels)u.wheels.forEach(w=>w.rotation.x+=dt*4);
-  /* sweep where it is (front for ground helpers) */
-  if(S.storage<S.capacity){
+  /* sweep where it is (front for ground helpers) into ITS OWN storage */
+  if(!u.returning&&u.storage<u.capacity){
    const fx=g.position.x+Math.sin(g.rotation.y)*(u.kind==='drone'?0:1.4);
    const fz=g.position.z+Math.cos(g.rotation.y)*(u.kind==='drone'?0:1.4);
-   const before=S.storage;
-   sweepHelper(fx,fz,u.radius,u.rate,dt);
-   if(S.storage!==before)hud();
+   sweepHelper(fx,fz,u.radius,u.rate,dt,g.rotation.y,(units,vf)=>{
+     const acc=Math.min(units,u.capacity-u.storage);
+     u.storage+=acc;u.valueSum=(u.valueSum||0)+acc*vf;return acc});
   }
+  if(u.storage>=u.capacity)u.returning=true;
+  if(u.returning){const dep=nearestDepot(g.position.x,g.position.z);
+   u.tx=dep.x;u.tz=dep.z;
+   if(Math.hypot(g.position.x-dep.x,g.position.z-dep.z)<5&&u.storage>=1){
+    const sold=Math.floor(u.storage),avgV=u.storage>0?(u.valueSum||u.storage)/u.storage:1;
+    const pay=Math.round(sold*CONFIG.saleValue*avgV*(1+S.ngPlus*.25));
+    S.credits+=pay;S.stats.dustSold+=sold;S.stats.helperShips++;
+    u.storage=0;u.valueSum=0;u.returning=false;u.timer=0;
+    launchRocket(dep);blip(620,.12,'triangle',.04);save();hud()}}
  }
 }
-function sweepHelper(x,z,radius,rate,dt){
- const [px,py]=toPx(x,z),r=radius/WORLD*TEX;
- const sample=ux.getImageData(Math.max(0,Math.min(TEX-1,px|0)),Math.max(0,Math.min(TEX-1,py|0)),1,1).data[3];
- if(sample<12)return;
- ux.globalCompositeOperation='destination-out';
- const g=ux.createRadialGradient(px,py,0,px,py,r);
- g.addColorStop(0,'rgba(0,0,0,.85)');g.addColorStop(.75,'rgba(0,0,0,.5)');g.addColorStop(1,'rgba(0,0,0,0)');
- ux.fillStyle=g;ux.beginPath();ux.arc(px,py,r,0,7);ux.fill();
- ux.globalCompositeOperation='source-over';dustTex.needsUpdate=true;
- S.storage+=Math.min(rate*dt,S.capacity-S.storage);
- S.cleanedPx+=Math.PI*r*r*.55*dt*2.2;
- if(Math.random()<.35)puff(x,z,1);
+function sweepHelper(x,z,radius,rate,dt,heading,addFn){
+ const gained=sweepArea(x,z,radius,rate,dt,'circle',heading||0,addFn);
+ if(gained>0&&Math.random()<.35)puff(x,z,1);
+ return gained;
 }
 
 
 /* ---------- manual (drivable) sweep truck ---------- */
 const manualTruck=makeTruck();manualTruck.position.set(7,0,7);manualTruck.rotation.y=-.6;scene.add(manualTruck);
+if(S.truckPos){manualTruck.position.set(S.truckPos.x,0,S.truckPos.z);manualTruck.rotation.y=S.truckPos.ry||0}
+if(S.playerPos){camera.position.set(S.playerPos.x,1.7,S.playerPos.z);yaw=S.playerPos.yaw||0}
 const manualSign=textSprite('YOUR TRUCK · press E','#57c7ff',44);
 manualSign.scale.set(6.4,1,1);manualSign.position.set(0,4.6,0);manualTruck.add(manualSign);
 let driving=false,truckSpeed=0;
-addEventListener('keydown',e=>{
- if(e.code==='KeyE'&&S.started&&$('shop').hidden){
-  if(!driving&&camera.position.distanceTo(manualTruck.position)<6){
-   driving=true;manualSign.visible=false;toolGroup.visible=false;
-   toast('🚛 Driving! WASD to drive, sweeping as you go. E to hop out.')}
-  else if(driving){driving=false;truckSpeed=0;manualSign.visible=true;toolGroup.visible=true;
-   camera.position.set(manualTruck.position.x+3.4,1.7,manualTruck.position.z+1);
-   toast('Parked. Back on foot.')}}
-});
+function toggleDrive(){
+ if(!S.started||!$('shop').hidden||paused)return;
+ if(!driving&&camera.position.distanceTo(manualTruck.position)<7){
+  driving=true;manualSign.visible=false;toolGroup.visible=false;ensureAudio();
+  toast('🚛 Driving! WASD / stick to drive, sweeping as you go. E to hop out.')}
+ else if(driving){driving=false;truckSpeed=0;manualSign.visible=true;toolGroup.visible=true;
+  camera.position.set(manualTruck.position.x+3.4,1.7,manualTruck.position.z+1);
+  toast('Parked. Back on foot.')}
+ else toast('Walk to your truck first (blue sign)')}
+addEventListener('keydown',e=>{if(e.code==='KeyE')toggleDrive()});
 function updateManualTruck(dt){
  if(!driving)return;
- const accel=(keys.KeyW?1:0)-(keys.KeyS?1:0);
+ const accel=(keys.KeyW?1:0)-(keys.KeyS?1:0)-touchMove.y;
  truckSpeed+=accel*9*dt;truckSpeed*=Math.pow(.32,dt);
- truckSpeed=Math.max(-6,Math.min(13,truckSpeed));
- const steer=((keys.KeyA?1:0)-(keys.KeyD?1:0));
+ truckSpeed=Math.max(-6,Math.min(CONFIG.manualTruck.maxSpeed,truckSpeed));
+ const steer=((keys.KeyA?1:0)-(keys.KeyD?1:0))-touchMove.x;
  if(Math.abs(truckSpeed)>.25)manualTruck.rotation.y+=steer*dt*.85*Math.sign(truckSpeed)*Math.min(1,Math.abs(truckSpeed)/5);
  manualTruck.position.x+=Math.sin(manualTruck.rotation.y)*truckSpeed*dt;
  manualTruck.position.z+=Math.cos(manualTruck.rotation.y)*truckSpeed*dt;
+ resolveCollisions(manualTruck.position,2.5);
  const d=Math.hypot(manualTruck.position.x,manualTruck.position.z);
  if(d>WORLD/2-6){manualTruck.position.x*=(WORLD/2-6)/d;manualTruck.position.z*=(WORLD/2-6)/d;truckSpeed=0}
  manualTruck.userData.brush.children.forEach(c=>c.rotation.y+=dt*14);
  manualTruck.userData.wheels.forEach(w=>w.rotation.x+=truckSpeed*dt*1.6);
- if(Math.abs(truckSpeed)>.6&&S.storage<S.capacity){
+ if(Math.abs(truckSpeed)>.6&&S.storage<S.capacity){checkGold(manualTruck.position.x,manualTruck.position.z);
   const fx=manualTruck.position.x+Math.sin(manualTruck.rotation.y)*3.6;
   const fz=manualTruck.position.z+Math.cos(manualTruck.rotation.y)*3.6;
-  sweepHelper(fx,fz,5.6,70,dt);hud();puff(fx,fz,2)}
+  sweepHelper(fx,fz,CONFIG.manualTruck.radius,CONFIG.manualTruck.rate*(1+S.truckUp*.6),dt,manualTruck.rotation.y,playerAdd);hud();puff(fx,fz,2)}
  /* chase camera */
  const back=11.5,up=5.2;
  const cx=manualTruck.position.x-Math.sin(manualTruck.rotation.y+yaw*.0)*back;
@@ -552,15 +803,71 @@ function updateManualTruck(dt){
 
 
 /* ---------- game-design systems: combo, golden dust, milestones, quests, sound ---------- */
-let combo=0,comboTimer=0,milestone=0;
-const MILESTONES=[[.5,50],[1,100],[2,200],[4,400],[7,700],[12,1200],[20,2000],[35,3500],[55,6000],[80,10000]];
-let audioCtx=null;
-function blip(freq=660,dur=.09,type='sine',gain=.05){try{
- audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+let combo=0,comboTimer=0,milestone=S.milestone||0;
+const MILESTONES=CONFIG.milestones;
+let audioCtx=null,masterGain=null,noiseBuf=null,scrubGain=null,vacOsc=null,vacGain=null,engOsc=null,engGain=null,musicOn=false;
+function ensureAudio(){if(audioCtx)return true;try{
+ audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+ masterGain=audioCtx.createGain();masterGain.connect(audioCtx.destination);
+ window.__masterGain=masterGain;
+ noiseBuf=audioCtx.createBuffer(1,audioCtx.sampleRate*1.2,audioCtx.sampleRate);
+ const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ /* scrub loop */
+ const src=audioCtx.createBufferSource();src.buffer=noiseBuf;src.loop=true;
+ const bp=audioCtx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=900;bp.Q.value=.8;
+ scrubGain=audioCtx.createGain();scrubGain.gain.value=0;
+ src.connect(bp).connect(scrubGain).connect(masterGain);src.start();
+ /* vacuum hum */
+ vacOsc=audioCtx.createOscillator();vacOsc.type='sawtooth';vacOsc.frequency.value=140;
+ const lp=audioCtx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=520;
+ vacGain=audioCtx.createGain();vacGain.gain.value=0;
+ vacOsc.connect(lp).connect(vacGain).connect(masterGain);vacOsc.start();
+ /* truck engine */
+ engOsc=audioCtx.createOscillator();engOsc.type='triangle';engOsc.frequency.value=55;
+ engGain=audioCtx.createGain();engGain.gain.value=0;
+ engOsc.connect(engGain).connect(masterGain);engOsc.start();
+ applySettings();startMusic();return true}catch(e){return false}}
+function blip(freq=660,dur=.09,type='sine',gain=.05){if(!ensureAudio())return;
  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
  o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(gain,audioCtx.currentTime);
  g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+dur);
- o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur)}catch(e){}}
+ o.connect(g).connect(masterGain);o.start();o.stop(audioCtx.currentTime+dur)}
+function noiseBurst(dur=.18,freq=500,gain=.12,type='lowpass'){if(!ensureAudio())return;
+ const src=audioCtx.createBufferSource();src.buffer=noiseBuf;
+ const f=audioCtx.createBiquadFilter();f.type=type;f.frequency.value=freq;
+ const g=audioCtx.createGain();g.gain.setValueAtTime(gain,audioCtx.currentTime);
+ g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+dur);
+ src.connect(f).connect(g).connect(masterGain);src.start();src.stop(audioCtx.currentTime+dur)}
+let stepAcc=0;
+function footstepTick(dt,sp){stepAcc+=dt*sp;if(stepAcc>2.6){stepAcc=0;noiseBurst(.09,320,.05)}}
+function launchSound(){noiseBurst(1.6,240,.22);if(ensureAudio()){
+ const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';
+ o.frequency.setValueAtTime(90,audioCtx.currentTime);
+ o.frequency.exponentialRampToValueAtTime(420,audioCtx.currentTime+1.4);
+ g.gain.setValueAtTime(.06,audioCtx.currentTime);
+ g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+1.5);
+ o.connect(g).connect(masterGain);o.start();o.stop(audioCtx.currentTime+1.5)}}
+function startMusic(){if(musicOn||!audioCtx)return;musicOn=true;
+ const chords=[[220,261.6,329.6],[174.6,220,261.6],[196,246.9,293.7],[164.8,196,246.9]];
+ let ci=0;
+ const playChord=()=>{if(!audioCtx)return;
+  chords[ci%chords.length].forEach(f=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+   o.type='sine';o.frequency.value=f;
+   g.gain.setValueAtTime(0,audioCtx.currentTime);
+   g.gain.linearRampToValueAtTime(.016,audioCtx.currentTime+2.2);
+   g.gain.linearRampToValueAtTime(0,audioCtx.currentTime+7.8);
+   o.connect(g).connect(masterGain);o.start();o.stop(audioCtx.currentTime+8)});
+  ci++;setTimeout(playChord,7600)};
+ playChord()}
+function audioTick(active){
+ if(!audioCtx)return;
+ const snd=TOOLS[S.tool].sound;
+ if(scrubGain)scrubGain.gain.value+=(((active&&snd==='scrub')?.05:0)-scrubGain.gain.value)*.2;
+ if(vacGain){vacGain.gain.value+=(((active&&(snd==='vacuum'||snd==='hum'||snd==='machine'))?.035:0)-vacGain.gain.value)*.15;
+  vacOsc.frequency.value=snd==='vacuum'?150:snd==='machine'?95:220}
+ if(engGain){const on=driving;engGain.gain.value+=((on?.05:0)-engGain.gain.value)*.1;
+  engOsc.frequency.value=52+Math.abs(truckSpeed)*7}
+}
 /* golden dust patches: variable reward */
 const goldSpots=[];
 function spawnGold(){const a=Math.random()*Math.PI*2,r=16+Math.random()*170;
@@ -568,10 +875,10 @@ function spawnGold(){const a=Math.random()*Math.PI*2,r=16+Math.random()*170;
  const m=new THREE.Mesh(new THREE.CircleGeometry(2.6,26),
   new THREE.MeshBasicMaterial({color:0xffcf4d,transparent:true,opacity:.75,depthWrite:false}));
  m.rotation.x=-Math.PI/2;m.position.set(x,.05,z);scene.add(m);
- const sparkle=new THREE.PointLight(0xffcf4d,9,12,1.8);sparkle.position.set(x,1.2,z);scene.add(sparkle);
+ const sparkle=new THREE.Mesh(new THREE.SphereGeometry(.22,10,10),new THREE.MeshBasicMaterial({color:0xffe27a}));sparkle.position.set(x,1.1,z);scene.add(sparkle);
  goldSpots.push({x,z,m,sparkle,pulse:Math.random()*7})}
 for(let i=0;i<6;i++)spawnGold();
-function questText(){
+function questTextOld(){
  if(S.ships===0)return '🎯 Quest: fill storage, sell at the depot';
  if(S.tool===0)return '🎯 Quest: earn 40 credits, buy the Hand brush (B)';
  if(!S.drones)return '🎯 Quest: save 400 for your first drone';
@@ -580,88 +887,382 @@ function questText(){
  if(S.tool<TOOLS.length-1)return '🎯 Quest: upgrade to the '+TOOLS[S.tool+1].name;
  return '🏆 Quest: clean the whole Moon, legend'}
 function designTick(dt,time){
- comboTimer-=dt;if(comboTimer<=0&&combo>0){combo=0;$('combo').style.opacity=0}
+ if(S.storage<1)comboTimer-=dt;   // timer pauses while carrying a load
+ if(comboTimer<=0&&combo>0&&S.storage<1){combo=0;$('combo').style.opacity=0}
  for(const g of goldSpots){g.m.material.opacity=.55+Math.sin(time*3+g.pulse)*.25;
   const s=1+Math.sin(time*3+g.pulse)*.07;g.m.scale.set(s,s,1)}
- const pct=S.cleanedPx/totalPx*100;
+ const pct=cleanedFrac()*100;
  if(milestone<MILESTONES.length&&pct>=MILESTONES[milestone][0]){
   const bonus=MILESTONES[milestone][1];S.credits+=bonus;
   toast(`🏅 ${MILESTONES[milestone][0]}% of the Moon cleaned! Department bonus +${bonus} credits`);
   blip(880,.16,'triangle',.07);setTimeout(()=>blip(1320,.2,'triangle',.07),120);
-  milestone++;save();hud()}
- $('quest').textContent=questText();
+  milestone++;S.milestone=milestone;save();hud()}
+ objectivesTick(dt);conveyorTick(dt);
 }
 function checkGold(x,z){
  for(let i=goldSpots.length-1;i>=0;i--){const g=goldSpots[i];
   if(Math.hypot(x-g.x,z-g.z)<3.2){
    const bonus=25+Math.floor(Math.random()*55);
    S.credits+=bonus;scene.remove(g.m);scene.remove(g.sparkle);goldSpots.splice(i,1);
-   toast(`✨ Golden dust! +${bonus} credits`);blip(1180,.14,'triangle',.08);
+   S.stats.goldFound++;toast(`✨ Golden dust! +${bonus} credits`);blip(1180,.14,'triangle',.08);
    puff(g.x,g.z,22);spawnGold();save();hud();return}}
 }
 
+/* player storage intake: banks combo multiplier + zone value with the dust */
+function playerAdd(units,valueFactor){
+ const acc=Math.min(units,S.capacity-S.storage);if(acc<=0)return 0;
+ const mult=Math.min(CONFIG.combo.maxMult,1+Math.floor(combo/CONFIG.combo.perTier));
+ const w=S.storage+acc;
+ S.bankedMult=(S.bankedMult*S.storage+mult*acc)/Math.max(w,.0001);
+ S.valueSum=((S.valueSum||S.storage)+acc*valueFactor);
+ S.storage=w;return acc}
+const depots=[{x:0,z:-6,group:depot}];
+function nearestDepot(x,z){let best=depots[0],bd=1e9;
+ for(const d of depots){const dd=Math.hypot(x-d.x,z-d.z);if(dd<bd){bd=dd;best=d}}return best}
+
+/* ---------- cargo rocket ---------- */
+const rocket=new THREE.Group();scene.add(rocket);rocket.visible=false;
+{
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(.85,1.05,5.2,20),mat(0xf4f6f8,.35));
+ body.position.y=3.4;body.castShadow=true;rocket.add(body);
+ const nose=new THREE.Mesh(new THREE.ConeGeometry(.85,1.9,20),mat(0xff7a1a,.45));
+ nose.position.y=6.95;rocket.add(nose);
+ const band=new THREE.Mesh(new THREE.CylinderGeometry(.92,.98,.7,20),mat(0xff7a1a,.5));
+ band.position.y=2.1;rocket.add(band);
+ const win=new THREE.Mesh(new THREE.CircleGeometry(.34,18),new THREE.MeshBasicMaterial({color:0x7fd0ff}));
+ win.position.set(0,4.6,1.0);rocket.add(win);
+ for(let i=0;i<3;i++){const fin=new THREE.Mesh(new THREE.BoxGeometry(.14,1.7,1.0),mat(0x232a35,.5));
+  const a=i/3*Math.PI*2;fin.position.set(Math.cos(a)*1.05,1.15,Math.sin(a)*1.05);
+  fin.rotation.y=-a;rocket.add(fin)}
+ const flame=new THREE.Mesh(new THREE.ConeGeometry(.75,2.6,16),
+  new THREE.MeshBasicMaterial({color:0xffb02e,transparent:true,opacity:.9}));
+ flame.rotation.x=Math.PI;flame.position.y=-.4;rocket.add(flame);rocket.userData.flame=flame;
+}
+let rocketState=null;
+function launchRocket(dep){
+ if(rocketState)return;
+ rocket.position.set(dep.x,0,dep.z);rocket.visible=true;
+ rocketState={t:0};launchSound();puff(dep.x,dep.z,30)}
+function rocketTick(dt,time){
+ if(!rocketState)return;rocketState.t+=dt;const t=rocketState.t;
+ rocket.position.y=Math.max(0,(t-.55)*(t-.55)*14);
+ rocket.rotation.y+=dt*.6;
+ rocket.userData.flame.scale.y=1+Math.sin(time*40)*.35;
+ rocket.userData.flame.visible=t>.35;
+ if(t>.55&&Math.random()<.8)puff(rocket.position.x,rocket.position.z,2);
+ if(t>4.2){rocket.visible=false;rocket.position.y=0;rocketState=null}}
+
+/* crosshair -> ground point, clamped to max reach */
+function aimPoint(){
+ const dir=new THREE.Vector3();camera.getWorldDirection(dir);
+ let t=14;
+ if(dir.y<-0.02)t=Math.min(14,camera.position.y/-dir.y);
+ const x=camera.position.x+dir.x*t,z=camera.position.z+dir.z*t;
+ const dx=x-camera.position.x,dz=z-camera.position.z,d=Math.hypot(dx,dz);
+ if(d>14)return{x:camera.position.x+dx/d*14,z:camera.position.z+dz/d*14};
+ return{x,z}}
+
+/* ---------- touch controls ---------- */
+const touchMove={x:0,y:0};
+if('ontouchstart' in window)document.body.classList.add('touch');
+{
+ const stick=$('stick'),knob=$('stickKnob');let stickId=null,lookId=null,lastLX=0,lastLY=0;
+ stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(e.pointerId)});
+ stick.addEventListener('pointermove',e=>{if(e.pointerId!==stickId)return;
+  const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  let dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);
+  const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}
+  touchMove.x=dx;touchMove.y=dy;
+  knob.style.transform=`translate(calc(-50% + ${dx*36}px),calc(-50% + ${dy*36}px))`});
+ const endStick=e=>{if(e.pointerId!==stickId)return;stickId=null;touchMove.x=touchMove.y=0;
+  knob.style.transform='translate(-50%,-50%)'};
+ stick.addEventListener('pointerup',endStick);stick.addEventListener('pointercancel',endStick);
+ renderer.domElement.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'&&lookId===null){lookId=e.pointerId;lastLX=e.clientX;lastLY=e.clientY}});
+ renderer.domElement.addEventListener('pointermove',e=>{
+  if(e.pointerId!==lookId||paused)return;
+  const sens=.006*S.settings.sensitivity;
+  yaw-=(e.clientX-lastLX)*sens;
+  pitch=Math.max(-1.25,Math.min(1.25,pitch-(S.settings.invertY?-1:1)*(e.clientY-lastLY)*sens));
+  lastLX=e.clientX;lastLY=e.clientY});
+ const endLook=e=>{if(e.pointerId===lookId)lookId=null};
+ renderer.domElement.addEventListener('pointerup',endLook);
+ renderer.domElement.addEventListener('pointercancel',endLook);
+ const sweepBtn=$('btnSweep');
+ sweepBtn.addEventListener('pointerdown',e=>{e.preventDefault();ensureAudio();sweeping=true});
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>sweepBtn.addEventListener(ev,()=>sweeping=false));
+ $('btnShop').addEventListener('click',()=>toggleShop());
+ $('btnDrive').addEventListener('click',()=>toggleDrive());
+}
+/* ---------- gamepad ---------- */
+let padPrev=[];
+function gamepadTick(dt){
+ const gp=navigator.getGamepads&&[...navigator.getGamepads()].find(g=>g&&g.connected);
+ if(!gp||!S.started||paused)return;
+ const dz=v=>Math.abs(v)<.16?0:v;
+ const lx=dz(gp.axes[0]||0),ly=dz(gp.axes[1]||0),rx=dz(gp.axes[2]||0),ry=dz(gp.axes[3]||0);
+ if(!driving){
+  const sp=S.speed*(gp.buttons[10]&&gp.buttons[10].pressed?1.65:1);
+  if(lx||ly){const sin=Math.sin(yaw),cos=Math.cos(yaw);
+   camera.position.x+=(-sin*-ly+cos*lx)*sp*dt;
+   camera.position.z+=(-cos*-ly-sin*lx)*sp*dt;
+   resolveCollisions(camera.position,.7);bobT+=dt*sp*1.4;footstepTick(dt,sp)}
+  yaw-=rx*dt*2.4*S.settings.sensitivity;
+  pitch=Math.max(-1.25,Math.min(1.25,pitch-(S.settings.invertY?-1:1)*ry*dt*1.9*S.settings.sensitivity));
+ }else{
+  truckSpeed+=(-ly)*9*dt;truckSpeed*=Math.pow(.32,dt);
+  truckSpeed=Math.max(-6,Math.min(CONFIG.manualTruck.maxSpeed,truckSpeed));
+  if(Math.abs(truckSpeed)>.25)manualTruck.rotation.y+=-lx*dt*.85*Math.sign(truckSpeed)*Math.min(1,Math.abs(truckSpeed)/5);
+ }
+ sweeping=!!(gp.buttons[7]&&gp.buttons[7].pressed)||sweeping&&!!(gp.buttons[7]&&gp.buttons[7].pressed);
+ const pressed=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed);
+ const edge=i=>pressed(i)&&!padPrev[i];
+ if(edge(0))toggleDrive();          // A / Cross
+ if(edge(3))toggleShop();           // Y / Triangle
+ if(edge(9))togglePause();          // Start
+ padPrev=gp.buttons.map(b=>b.pressed);
+}
+
+
+/* ---------- extra depots, conveyor, zones, objectives, ending ---------- */
+const EXTRA_DEPOT_SPOTS=[[-125,85],[135,95]];
+function buildExtraDepots(){
+ while(depots.length-1<S.extraDepots){
+  const [x,z]=EXTRA_DEPOT_SPOTS[depots.length-1];
+  const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+  const p=new THREE.Mesh(new THREE.CylinderGeometry(4.2,4.2,.22,32),mat(0x2a2f3a,.7));
+  p.position.y=.11;p.receiveShadow=true;g.add(p);
+  const r=new THREE.Mesh(new THREE.TorusGeometry(4.2,.09,8,48),new THREE.MeshBasicMaterial({color:0x57c7ff}));
+  r.rotation.x=Math.PI/2;r.position.y=.24;g.add(r);
+  const hut2=new THREE.Mesh(new THREE.BoxGeometry(4.6,2.6,3.4),mat(0xf4f6f8,.5));
+  hut2.position.set(0,1.5,-4.6);hut2.castShadow=true;g.add(hut2);
+  const stripe2=new THREE.Mesh(new THREE.BoxGeometry(4.7,.5,3.5),mat(0xff7a1a,.5));
+  stripe2.position.set(0,2.5,-4.6);g.add(stripe2);
+  const sign=textSprite('DEPOT '+(depots.length+1),'#57c7ff',48);sign.position.set(0,5.2,-4.6);g.add(sign);
+  addCollider(x,z-4.6,3.1);
+  depots.push({x,z,group:g})}
+}
+/* conveyor: drop pad -> belt -> depot */
+let conveyorGroup=null;const beltQueue=[];
+const BELT_FROM={x:12,z:20},BELT_TO={x:2.5,z:-2};
+function buildConveyor(){
+ if(conveyorGroup){conveyorGroup.visible=true;return}
+ conveyorGroup=new THREE.Group();scene.add(conveyorGroup);
+ const dx=BELT_TO.x-BELT_FROM.x,dz=BELT_TO.z-BELT_FROM.z,len=Math.hypot(dx,dz);
+ const belt=new THREE.Mesh(new THREE.BoxGeometry(1.5,.18,len),mat(0x232a35,.8));
+ belt.position.set((BELT_FROM.x+BELT_TO.x)/2,.75,(BELT_FROM.z+BELT_TO.z)/2);
+ belt.rotation.y=Math.atan2(dx,dz);conveyorGroup.add(belt);
+ for(let i=0;i<=10;i++){const t=i/10;
+  const leg=new THREE.Mesh(new THREE.BoxGeometry(.16,.75,.16),mat(0x6b7280,.6));
+  leg.position.set(BELT_FROM.x+dx*t,.37,BELT_FROM.z+dz*t);conveyorGroup.add(leg);
+  const roller=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,1.5,10),mat(0xffb02e,.6));
+  roller.rotation.z=Math.PI/2;roller.rotation.y=Math.atan2(dx,dz);
+  roller.position.set(BELT_FROM.x+dx*t,.88,BELT_FROM.z+dz*t);conveyorGroup.add(roller)}
+ const padM=new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,.2,26),mat(0x2a2f3a,.7));
+ padM.position.set(BELT_FROM.x,.1,BELT_FROM.z);conveyorGroup.add(padM);
+ const sign=textSprite('DROP DUST HERE','#ffb02e',42);
+ sign.scale.set(7,1.1,1);sign.position.set(BELT_FROM.x,3.6,BELT_FROM.z);conveyorGroup.add(sign);
+}
+if(S.conveyor)buildConveyor();
+function conveyorTick(dt){
+ if(!S.conveyor)return;
+ const d=Math.hypot(camera.position.x-BELT_FROM.x,camera.position.z-BELT_FROM.z);
+ if(d<3&&S.storage>=1&&!driving){
+  const move=Math.min(S.storage,CONFIG.conveyor.transferRate*dt);
+  const avgV=S.storage>0?(S.valueSum||S.storage)/S.storage:1;
+  beltQueue.push({t:0,units:move,value:avgV,mult:S.bankedMult});
+  S.storage-=move;S.valueSum=Math.max(0,(S.valueSum||0)-move*avgV);
+  if(S.storage<1){S.bankedMult=1;combo=0;$('combo').style.opacity=0}
+  hud()}
+ for(let i=beltQueue.length-1;i>=0;i--){const q=beltQueue[i];q.t+=dt/CONFIG.conveyor.travelSec;
+  if(!q.crate){q.crate=new THREE.Mesh(new THREE.BoxGeometry(.8,.6,.8),mat(0xffb02e,.7));scene.add(q.crate)}
+  const t=Math.min(1,q.t);
+  q.crate.position.set(BELT_FROM.x+(BELT_TO.x-BELT_FROM.x)*t,1.15,BELT_FROM.z+(BELT_TO.z-BELT_FROM.z)*t);
+  q.crate.rotation.y=t*4;
+  if(q.t>=1){scene.remove(q.crate);beltQueue.splice(i,1);
+   const sold=Math.floor(q.units);
+   if(sold>=1){const pay=Math.round(sold*CONFIG.saleValue*q.mult*q.value*(1+S.ngPlus*.25));
+    S.credits+=pay;S.ships++;S.stats.dustSold+=sold;
+    toast(`🎞️ Conveyor delivered ${sold} dust → +${pay} credits`);
+    launchRocket(nearestDepot(BELT_TO.x,BELT_TO.z));save();hud()}}}
+}
+/* zone boundary rings */
+[CONFIG.zones[0].rMax,CONFIG.zones[1].rMax].forEach((r,i)=>{
+ const ringM=new THREE.Mesh(new THREE.TorusGeometry(r,.14,6,110),
+  new THREE.MeshBasicMaterial({color:i?0xe84393:0x57c7ff,transparent:true,opacity:.4}));
+ ringM.rotation.x=Math.PI/2;ringM.position.y=.18;scene.add(ringM);
+ const sign=textSprite(CONFIG.zones[i+1].name.toUpperCase()+(S.zonesUnlocked>i+1?'':' · LOCKED'),
+  i?'#ff9ecf':'#9fdcff',40);
+ sign.scale.set(13,2,1);sign.position.set(0,4.5,r);scene.add(sign)});
+S.zonesRewarded=S.zonesRewarded||[];
+function zoneCleanedFrac(z){let tot=0,rem=0;
+ for(let i=0;i<GRID*GRID;i++)if(cellZone[i]===z&&dustGrid[i]!==undefined){
+  const gx=i%GRID,gy=(i/GRID)|0,x=(gx+.5)*CELL-WORLD/2,zz=(gy+.5)*CELL-WORLD/2;
+  if(Math.hypot(x,zz)<WORLD/2-2){tot++;rem+=dustGrid[i]}}
+ return tot?1-rem/tot:0}
+/* ---------- objectives (tracked, progress bars, rewards) ---------- */
+const OBJECTIVES=[
+ {id:'ship1',label:'Launch your first shipment',target:1,reward:30,get:()=>S.ships},
+ {id:'tool1',label:'Buy the Hand brush',target:1,reward:40,get:()=>S.tool>=1?1:0},
+ {id:'dust200',label:'Sell 200 dust total',target:200,reward:120,get:()=>S.stats.dustSold},
+ {id:'drone1',label:'Deploy a sweeping drone',target:1,reward:150,get:()=>S.drones},
+ {id:'crew1',label:'Hire an astronaut crewmate',target:1,reward:250,get:()=>S.robots},
+ {id:'zone2',label:'Unlock the Crater Fields',target:1,reward:300,get:()=>S.zonesUnlocked>=2?1:0},
+ {id:'clean2',label:'Clean 2% of the Moon',target:2,reward:400,get:()=>cleanedFrac()*100},
+ {id:'truck1',label:'Buy the automatic sweep truck',target:1,reward:600,get:()=>S.truck},
+ {id:'gold5',label:'Find 5 golden dust patches',target:5,reward:500,get:()=>S.stats.goldFound},
+ {id:'zone3',label:'Unlock the Far Highlands',target:1,reward:900,get:()=>S.zonesUnlocked>=3?1:0},
+ {id:'clean15',label:'Clean 15% of the Moon',target:15,reward:2000,get:()=>cleanedFrac()*100},
+ {id:'clean50',label:'Clean 50% of the Moon',target:50,reward:6000,get:()=>cleanedFrac()*100},
+];
+let objectiveTickAcc=0;
+function objectivesTick(dt){
+ objectiveTickAcc+=dt;if(objectiveTickAcc<.5)return;objectiveTickAcc=0;
+ for(const o of OBJECTIVES){
+  if(S.objectivesClaimed.includes(o.id))continue;
+  if(o.get()>=o.target){S.objectivesClaimed.push(o.id);S.credits+=o.reward;
+   toast(`🎯 Objective complete: ${o.label} (+${o.reward} credits)`);
+   blip(1040,.16,'triangle',.07);save();hud()}}
+ const active=OBJECTIVES.filter(o=>!S.objectivesClaimed.includes(o.id)).slice(0,3);
+ $('quest').innerHTML=active.length?active.map(o=>{
+  const v=Math.min(o.get(),o.target),pct=Math.round(v/o.target*100);
+  return `<div style="margin-bottom:7px">🎯 ${o.label} <span style="opacity:.7">+${o.reward}</span>
+   <div class="bar" style="height:7px;margin-top:3px"><i style="width:${pct}%"></i></div>
+   <span style="opacity:.75;font-size:12px">${Math.floor(v)} / ${o.target}</span></div>`}).join('')
+  :'🏆 All objectives complete. Clean the whole Moon!';
+ /* zone finish rewards */
+ for(let z=0;z<S.zonesUnlocked;z++){
+  if(!S.zonesRewarded.includes(z)&&zoneCleanedFrac(z)>=.95){
+   S.zonesRewarded.push(z);S.credits+=CONFIG.zones[z].reward;
+   toast(`🗺️ ${CONFIG.zones[z].name} finished! +${CONFIG.zones[z].reward} credits`);
+   blip(880,.2,'triangle',.08);save();hud()}}
+ /* ending */
+ if(!S.ended&&cleanedFrac()>=.999){
+  S.ended=true;save();
+  const mins=Math.floor(S.stats.playTime/60),secs=Math.floor(S.stats.playTime%60);
+  $('endStats').textContent=`100% clean in ${mins}m ${secs}s · ${S.stats.dustSold} dust sold · `+
+   `${S.ships+S.stats.helperShips} shipments · ${S.stats.goldFound} golden patches · NG+ level ${S.ngPlus}. `+
+   `The Department sends its regards (and no bonus).`;
+  $('ending').hidden=false;document.exitPointerLock&&document.exitPointerLock();
+  launchSound()}
+}
+$('keepPlayingBtn').onclick=()=>{$('ending').hidden=true};
+$('ngPlusBtn').onclick=()=>{
+ S.ngPlus++;S.ended=false;S.milestone=0;milestone=0;
+ S.objectivesClaimed=[];S.zonesRewarded=[];
+ for(let i=0;i<dustGrid.length;i++){const gx=i%GRID,gy=(i/GRID)|0;
+  const x=(gx+.5)*CELL-WORLD/2,z=(gy+.5)*CELL-WORLD/2;
+  dustGrid[i]=Math.hypot(x,z)<WORLD/2-2?1:0}
+ gridRemaining=gridTotal;repaintDust();save();hud();
+ $('ending').hidden=true;
+ toast(`🌕 New Game+ ${S.ngPlus}: dust is tougher, pay is richer. Go again!`)};
+
+buildExtraDepots();
+/* helpers seek the dustiest nearby cell instead of random points */
+function findDustyTarget(x,z){
+ let best=null,bestScore=-1e9;
+ for(let k=0;k<70;k++){
+  const gx=(Math.random()*GRID)|0,gy=(Math.random()*GRID)|0,i=gy*GRID+gx;
+  if(dustGrid[i]<0.25||cellZone[i]>=S.zonesUnlocked)continue;
+  const cx=(gx+.5)*CELL-WORLD/2,cz=(gy+.5)*CELL-WORLD/2;
+  if(Math.hypot(cx,cz)>WORLD/2-8)continue;
+  const score=dustGrid[i]*90-Math.hypot(cx-x,cz-z)*.55+Math.random()*8;
+  if(score>bestScore){bestScore=score;best={x:cx,z:cz}}}
+ if(best)return best;
+ const a=Math.random()*Math.PI*2,r=10+Math.random()*60;
+ return{x:Math.cos(a)*r,z:Math.sin(a)*r}}
+/* ---------- minimap ---------- */
+const mm=$('minimap').getContext('2d');let mmAcc=0;
+function minimapTick(dt){
+ mmAcc+=dt;if(mmAcc<.25)return;mmAcc=0;
+ const W=156,C=W/2,scale=C/(WORLD/2);
+ mm.clearRect(0,0,W,W);
+ mm.fillStyle='rgba(24,30,44,.9)';mm.beginPath();mm.arc(C,C,C-2,0,7);mm.fill();
+ const step=4,cellPx=CELL*step*scale;
+ for(let gy=0;gy<GRID;gy+=step)for(let gx=0;gx<GRID;gx+=step){
+  const v=dustGrid[gy*GRID+gx];if(v<=0.03)continue;
+  const x=(gx+.5)*CELL-WORLD/2,z=(gy+.5)*CELL-WORLD/2;
+  mm.fillStyle=`rgba(190,194,212,${.25+v*.6})`;
+  mm.fillRect(C+x*scale-cellPx/2,C+z*scale-cellPx/2,cellPx,cellPx)}
+ const dot=(x,z,color,r=3)=>{mm.fillStyle=color;mm.beginPath();
+  mm.arc(C+x*scale,C+z*scale,r,0,7);mm.fill()};
+ depots.forEach(d=>dot(d.x,d.z,'#ffb02e',4));
+ goldSpots.forEach(g=>dot(g.x,g.z,'#ffe27a',3));
+ helpers.forEach(g=>dot(g.position.x,g.position.z,'#57c7ff',2.6));
+ dot(manualTruck.position.x,manualTruck.position.z,'#7CFC9A',3.4);
+ dot(camera.position.x,camera.position.z,'#ffffff',4);
+ mm.strokeStyle='rgba(244,241,232,.35)';mm.beginPath();mm.arc(C,C,C-2,0,7);mm.stroke();
+}
 /* ---------- gameplay ---------- */
 const clock=new THREE.Clock();let sellCooldown=0,bobT=0;
 function sweepAt(x,z,dt){
- const t=TOOLS[S.tool],[px,py]=toPx(x,z),r=t.radius/WORLD*TEX;
- /* sample dust alpha at centre to know if there is anything to clean */
- const sample=ux.getImageData(Math.max(0,Math.min(TEX-1,px|0)),Math.max(0,Math.min(TEX-1,py|0)),1,1).data[3];
- if(sample<12)return 0;
- ux.globalCompositeOperation='destination-out';
- const g=ux.createRadialGradient(px,py,0,px,py,r);
- g.addColorStop(0,'rgba(0,0,0,.9)');g.addColorStop(.75,'rgba(0,0,0,.55)');g.addColorStop(1,'rgba(0,0,0,0)');
- ux.fillStyle=g;ux.beginPath();ux.arc(px,py,r,0,7);ux.fill();
- ux.globalCompositeOperation='source-over';dustTex.needsUpdate=true;
- const gained=Math.min(t.rate*dt,S.capacity-S.storage);
- S.storage+=gained;S.cleanedPx+=Math.PI*r*r*.55*dt*2.2;
- puff(x,z,3);return gained;
+ const t=TOOLS[S.tool];
+ const gained=sweepArea(x,z,t.radius,t.rate,dt,t.shape||'circle',yaw,playerAdd);
+ if(gained>0)puff(x,z,3);
+ return gained;
 }
 function animate(){
  requestAnimationFrame(animate);
- const dt=Math.min(clock.getDelta(),.05),time=clock.elapsedTime;
+ const rawDt=Math.min(clock.getDelta(),.05),dt=paused?0:rawDt,time=clock.elapsedTime;
  /* movement */
- const sp=S.speed*(keys.ShiftLeft||keys.ShiftRight?1.65:1);
- const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+ const sp=S.speed*((keys.ShiftLeft||keys.ShiftRight||Math.hypot(touchMove.x,touchMove.y)>.92)?1.65:1);
+ let f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+ if(!driving&&(touchMove.x||touchMove.y)){f=-touchMove.y;s=touchMove.x}
  if(S.started&&$('shop').hidden&&(f||s)){const sin=Math.sin(yaw),cos=Math.cos(yaw);
   camera.position.x+=(-sin*f+cos*s)*sp*dt/Math.max(1,Math.hypot(f,s));
   camera.position.z+=(-cos*f-sin*s)*sp*dt/Math.max(1,Math.hypot(f,s));
-  const d=Math.hypot(camera.position.x,camera.position.z);
-  if(d>WORLD/2-4){camera.position.x*= (WORLD/2-4)/d;camera.position.z*=(WORLD/2-4)/d}
-  bobT+=dt*sp*1.4}
+  resolveCollisions(camera.position,.7);
+  bobT+=dt*sp*1.4;footstepTick(dt,sp)}
  if(!driving)camera.position.y=1.7+Math.sin(bobT)*.045;
  if(!driving){camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch}
  /* sweeping: point on ground in front */
  const active=!driving&&sweeping&&S.started&&$('shop').hidden&&S.storage<S.capacity;
  $('cross').classList.toggle('sweeping',active);
- if(active){const reach=3.4;
-  const gx=camera.position.x-Math.sin(yaw)*reach,gz=camera.position.z-Math.cos(yaw)*reach;
+ const aim=aimPoint();
+ sweepRing.visible=S.started&&!driving&&$('shop').hidden;
+ sweepRing.position.x=aim.x;sweepRing.position.z=aim.z;
+ {const rr=TOOLS[S.tool].radius;sweepRing.scale.set(rr,rr,1);
+  sweepRing.material.opacity=active?.95:.35}
+ if(active){const gx=aim.x,gz=aim.z;
   const gained=sweepAt(gx,gz,dt);hud();checkGold(gx,gz);
   if(gained>0){combo+=dt*7;comboTimer=1.6;
    if(combo>=10){$('combo').textContent='🔥 x'+Math.min(5,1+Math.floor(combo/18))+' combo';$('combo').style.opacity=1}
    if(Math.random()<dt*3)blip(420+Math.min(combo*6,420),.05,'sine',.018)}sweepRing.visible=true;sweepRing.position.x=gx;sweepRing.position.z=gz;const rr=TOOLS[S.tool].radius;sweepRing.scale.set(rr,rr,1);
-  toolGroup.rotation.x=.5+Math.sin(time*14)*.16;toolGroup.position.x=.42+Math.sin(time*14)*.05;
- }else{sweepRing.visible=false;toolGroup.rotation.x=.5+Math.sin(time*1.6)*.03;toolGroup.position.x=.42}
+  const tAnim=TOOLS[S.tool].sound;
+  toolGroup.rotation.x=.5+Math.sin(time*(tAnim==='scrub'?14:6))*(tAnim==='scrub'?.16:.05);
+  toolGroup.position.x=.42+Math.sin(time*14)*.05;
+ }else{toolGroup.rotation.x=.5+Math.sin(time*1.6)*.03;toolGroup.position.x=.42}
  /* sell at depot */
  sellCooldown-=dt;
- const dd=Math.hypot(camera.position.x-depot.position.x,camera.position.z-depot.position.z);
- if(dd<4.4&&S.storage>=1&&sellCooldown<=0){
-  const sold=Math.floor(S.storage),mult=Math.min(5,1+Math.floor(combo/18)),pay=sold*2*mult;
-  S.credits+=pay;S.storage-=sold;S.ships++;sellCooldown=1.2;save();hud();
-  toast(`🚀 Shipment launched: ${sold} dust → +${pay} credits${mult>1?' (combo x'+mult+'!)':''}`);blip(740,.15,'triangle',.07);setTimeout(()=>blip(990,.18,'triangle',.07),110);
+ const sellPos=driving?manualTruck.position:camera.position;
+ const nearDep=nearestDepot(sellPos.x,sellPos.z);
+ const dd=Math.hypot(sellPos.x-nearDep.x,sellPos.z-nearDep.z);
+ const sellR=S.depotAuto?CONFIG.depot.autoCollectRadius:CONFIG.depot.sellRadius;
+ if(dd<sellR&&S.storage>=1&&sellCooldown<=0){
+  const sold=Math.floor(S.storage),mult=S.bankedMult,avgV=S.storage>0?(S.valueSum||S.storage)/S.storage:1,pay=Math.round(sold*CONFIG.saleValue*mult*avgV*(1+S.ngPlus*.25));
+  S.credits+=pay;S.storage-=sold;S.valueSum=Math.max(0,(S.valueSum||0)-sold*avgV);S.bankedMult=1;combo=0;$('combo').style.opacity=0;S.ships++;S.stats.dustSold+=sold;sellCooldown=CONFIG.depot.cooldown/(S.depotFast?2.5:1);launchRocket(nearDep);save();hud();
+  toast(`🚀 Shipment launched: ${sold} dust → +${pay} credits${mult>1.05?' (banked combo x'+mult.toFixed(1)+'!)':''}`);blip(740,.15,'triangle',.07);setTimeout(()=>blip(990,.18,'triangle',.07),110);
   puff(depot.position.x,depot.position.z,26);
  }
- updateHelpers(dt,time);updateManualTruck(dt);designTick(dt,time);
+ updateHelpers(dt,time);updateManualTruck(dt);designTick(dt,time);audioTick(active);gamepadTick(dt);minimapTick(dt);rocketTick(dt,time);
+ window.__truckPos={x:manualTruck.position.x,z:manualTruck.position.z,ry:manualTruck.rotation.y};
+ window.__playerPos={x:camera.position.x,z:camera.position.z,yaw};S.stats.playTime+=dt;
  ring.material.color.setHex(S.storage>=S.capacity?0x57c7ff:0xffb02e);
  beacon.material.color.setHex(Math.sin(time*4)>0?0x57c7ff:0x1c4d66);
  beam.rotation.y=time*.4;flag.rotation.y=Math.sin(time*2.2)*.35;
+ if(toolAnim){if(toolAnim.kind==='spinY')toolAnim.mesh.rotation.y+=dt*16;
+   if(toolAnim.kind==='spinX')toolAnim.mesh.rotation.x+=dt*13;
+   if(toolAnim.kind==='orbit'){toolAnim.mesh.rotation.z+=dt*3;toolAnim.core.position.y=-.24+Math.sin(time*4)*.03}
+   if(toolAnim.kind==='pulse')toolAnim.mesh.material.color.setHSL(.55,.9,.55+Math.sin(time*9)*.18)}
  earth.rotation.y=time*.005;if(window.__starMats)window.__starMats.forEach((m,i)=>m.opacity=.78+Math.sin(time*(1.3+i*.7)+i*2)*.2);
  /* particles */
  for(let i=0;i<P;i++){if(pPos[i*3+1]<-40)continue;
   pPos[i*3]+=pVel[i][0]*dt;pPos[i*3+1]+=pVel[i][1]*dt;pPos[i*3+2]+=pVel[i][2]*dt;
   pVel[i][1]-=1.6*dt;if(pPos[i*3+1]<0)pPos[i*3+1]=-50}
  pGeo.attributes.position.needsUpdate=true;
+ if(dustDirty&&time-(window.__lastDustUp||0)>.1){dustTex.needsUpdate=true;dustDirty=false;window.__lastDustUp=time}
  renderer.render(scene,camera);
 }
-hud();animate();
-if(S.credits>0||S.tool>0)toast('Welcome back, sweeper. Progress restored.');
+hud();applySettings();animate();
+if(S.credits>0||S.tool>0)toast('Welcome back, sweeper. Progress restored. [motm-v2]');
 </script></body></html>

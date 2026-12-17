@@ -13,3 +13,15 @@ Open `index.html` (or the deployed site), click to lock the mouse.
 
 ## Deploy on Vercel
 Import this repo in Vercel with zero settings (static site).
+
+## v2 improvements
+- Dust grid is the source of truth: cleaned % is exact, 100% reachable, and
+  the dust mask, storage, milestones, objectives and truck position all save.
+- Helpers have their own storage, seek dusty areas and sell at depots
+  themselves. Combo multiplier is banked with carried dust.
+- Crosshair aiming, collision, Esc pause/settings, touch + gamepad controls,
+  per-tool models/shapes/sounds, footsteps/engine/music.
+- Zones with unlocks and tougher, richer dust; depot upgrades; conveyor belt;
+  tracked objectives with rewards; ending + New Game+; minimap; cargo rocket.
+- All balance numbers live in one CONFIG object in index.html.
+- Online co-op is proposed (not built) in COOP_DESIGN.md.
