@@ -103,7 +103,7 @@ const $=id=>document.getElementById(id);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;renderer.outputColorSpace=THREE.SRGBColorSpace;$('game').appendChild(renderer.domElement);
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x101827);scene.fog=new THREE.Fog(0x16202f,70,300);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x101827);scene.fog=new THREE.Fog(0x16202f,90,520);
 {const skyGeo=new THREE.SphereGeometry(480,32,18);
  const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,
   uniforms:{top:{value:new THREE.Color(0x050a18)},mid:{value:new THREE.Color(0x14304f)},bot:{value:new THREE.Color(0x3d5875)}},
@@ -142,7 +142,7 @@ const earthGlow=new THREE.Mesh(new THREE.SphereGeometry(26,32,32),new THREE.Mesh
 earthGlow.position.copy(earth.position);scene.add(earthGlow);
 
 /* ---------- dusty ground (canvas texture you erase) ---------- */
-const WORLD=220,TEX=1024;
+const WORLD=440,TEX=2048;
 const dc=document.createElement('canvas');dc.width=dc.height=TEX;const dx=dc.getContext('2d');
 dx.fillStyle='#d7d9e2';dx.fillRect(0,0,TEX,TEX);
 for(let i=0;i<26000;i++){const g=175+Math.random()*55|0;dx.fillStyle=`rgb(${g},${g+2},${g+8})`;dx.fillRect(Math.random()*TEX,Math.random()*TEX,2.4,2.4)}
@@ -167,13 +167,37 @@ const toPx=(x,z)=>[ (x/WORLD+.5)*TEX, (z/WORLD+.5)*TEX ];
 
 /* rocks + hills */
 const rockMat=new THREE.MeshStandardMaterial({color:0x777c85,roughness:1,flatShading:true});
-for(let i=0;i<90;i++){const a=Math.random()*Math.PI*2,r=18+Math.random()*86,s=.4+Math.random()*2.2;
+for(let i=0;i<170;i++){const a=Math.random()*Math.PI*2,r=18+Math.random()*185,s=.4+Math.random()*2.6;
  const rock=new THREE.Mesh(new THREE.IcosahedronGeometry(s,0),new THREE.MeshStandardMaterial({color:new THREE.Color().setHSL(.6,.05,.42+Math.random()*.2),roughness:1,flatShading:true}));
  rock.position.set(Math.cos(a)*r,s*.35,Math.sin(a)*r);rock.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3);
  rock.castShadow=rock.receiveShadow=true;scene.add(rock)}
 for(let i=0;i<14;i++){const a=i/14*Math.PI*2+Math.random()*.3;
  const hill=new THREE.Mesh(new THREE.SphereGeometry(30+Math.random()*24,28,18),new THREE.MeshStandardMaterial({color:0xb9bcc9,roughness:1}));hill.scale.y=.34+Math.random()*.16;
- hill.position.set(Math.cos(a)*150,0,Math.sin(a)*150);scene.add(hill)}
+ hill.position.set(Math.cos(a)*285,0,Math.sin(a)*285);hill.scale.x=hill.scale.z=1.9;scene.add(hill)}
+
+
+/* ---------- mountains ---------- */
+{
+ const rockA=new THREE.MeshStandardMaterial({color:0xa9adbd,roughness:1,flatShading:true});
+ const rockB=new THREE.MeshStandardMaterial({color:0x8f93a6,roughness:1,flatShading:true});
+ const snow=new THREE.MeshStandardMaterial({color:0xf2f4fa,roughness:.85,flatShading:true});
+ function mountain(x,z,hgt,rad){
+  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=Math.random()*Math.PI;
+  const peak=new THREE.Mesh(new THREE.ConeGeometry(rad,hgt,7),Math.random()<.5?rockA:rockB);
+  peak.position.y=hgt/2-1;peak.castShadow=true;g.add(peak);
+  const cap=new THREE.Mesh(new THREE.ConeGeometry(rad*.34,hgt*.34,7),snow);
+  cap.position.y=hgt-hgt*.17-1;g.add(cap);
+  const shoulder=new THREE.Mesh(new THREE.ConeGeometry(rad*.62,hgt*.58,6),rockB);
+  shoulder.position.set(rad*.55,hgt*.29-1,rad*.2);g.add(shoulder);
+  scene.add(g)}
+ /* ring of big mountains at the edge of the world */
+ for(let i=0;i<26;i++){const a=i/26*Math.PI*2+Math.random()*.18;
+  mountain(Math.cos(a)*(238+Math.random()*36),Math.sin(a)*(238+Math.random()*36),
+   34+Math.random()*42,30+Math.random()*26)}
+ /* scattered mountains inside the play area */
+ [[-88,-64,26,22],[96,-78,32,26],[-112,52,24,20],[118,66,29,24],[0,-138,36,30],
+  [-52,128,22,18],[64,132,27,22],[152,-8,24,20],[-158,-14,28,23]].forEach(([x,z,ht,rd])=>mountain(x,z,ht,rd));
+}
 
 /* ---------- depot ---------- */
 const depot=new THREE.Group();depot.position.set(0,0,-6);scene.add(depot);
@@ -537,7 +561,7 @@ function blip(freq=660,dur=.09,type='sine',gain=.05){try{
  o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur)}catch(e){}}
 /* golden dust patches: variable reward */
 const goldSpots=[];
-function spawnGold(){const a=Math.random()*Math.PI*2,r=14+Math.random()*70;
+function spawnGold(){const a=Math.random()*Math.PI*2,r=16+Math.random()*170;
  const x=Math.cos(a)*r,z=Math.sin(a)*r;
  const m=new THREE.Mesh(new THREE.CircleGeometry(2.6,26),
   new THREE.MeshBasicMaterial({color:0xffcf4d,transparent:true,opacity:.75,depthWrite:false}));
