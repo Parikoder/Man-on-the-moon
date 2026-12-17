@@ -179,16 +179,18 @@ for(let i=0;i<14;i++){const a=i/14*Math.PI*2+Math.random()*.3;
 /* ---------- mountains ---------- */
 {
  const rockA=new THREE.MeshStandardMaterial({color:0xa9adbd,roughness:1,flatShading:true});
- const rockB=new THREE.MeshStandardMaterial({color:0x8f93a6,roughness:1,flatShading:true});
- const snow=new THREE.MeshStandardMaterial({color:0xf2f4fa,roughness:.85,flatShading:true});
+ const rockB=new THREE.MeshStandardMaterial({color:0x8f93a6,roughness:1,});
+ const snow=new THREE.MeshStandardMaterial({color:0xf2f4fa,roughness:.85});
  function mountain(x,z,hgt,rad){
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=Math.random()*Math.PI;
-  const peak=new THREE.Mesh(new THREE.ConeGeometry(rad,hgt,7),Math.random()<.5?rockA:rockB);
-  peak.position.y=hgt/2-1;peak.castShadow=true;g.add(peak);
-  const cap=new THREE.Mesh(new THREE.ConeGeometry(rad*.34,hgt*.34,7),snow);
-  cap.position.y=hgt-hgt*.17-1;g.add(cap);
-  const shoulder=new THREE.Mesh(new THREE.ConeGeometry(rad*.62,hgt*.58,6),rockB);
-  shoulder.position.set(rad*.55,hgt*.29-1,rad*.2);g.add(shoulder);
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(rad,30,20),Math.random()<.5?rockA:rockB);
+  dome.scale.y=hgt/rad;dome.position.y=-rad*.12;dome.castShadow=true;g.add(dome);
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(rad*.52,24,16),snow);
+  cap.scale.y=(hgt/rad)*.9;cap.position.y=hgt*.52;g.add(cap);
+  const shoulder=new THREE.Mesh(new THREE.SphereGeometry(rad*.66,24,16),rockB);
+  shoulder.scale.y=(hgt*.62)/ (rad*.66);shoulder.position.set(rad*.62,-rad*.1,rad*.24);g.add(shoulder);
+  const shoulder2=new THREE.Mesh(new THREE.SphereGeometry(rad*.5,22,14),rockA);
+  shoulder2.scale.y=(hgt*.45)/(rad*.5);shoulder2.position.set(-rad*.58,-rad*.08,-rad*.18);g.add(shoulder2);
   scene.add(g)}
  /* ring of big mountains at the edge of the world */
  for(let i=0;i<26;i++){const a=i/26*Math.PI*2+Math.random()*.18;
