@@ -25,3 +25,7 @@ Import this repo in Vercel with zero settings (static site).
   tracked objectives with rewards; ending + New Game+; minimap; cargo rocket.
 - All balance numbers live in one CONFIG object in index.html.
 - Online co-op is proposed (not built) in COOP_DESIGN.md.
+
+## Co-op (2-4 players)
+
+From the menu: enter your name, tap **Host co-op** and share the 6-letter room code (or Copy invite link). Friends enter the code and tap **Join with code**. You share one Moon, dust, credits and upgrades; each player keeps their own backpack and truck. The host must stay in-game; guests' solo saves are never touched.

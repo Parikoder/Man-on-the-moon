@@ -42,3 +42,14 @@ helpers and objectives. Each player has their own astronaut/truck position.
 
 **Approval question:** Shall I build v1 (2–4 players, host-authoritative,
 PeerJS room codes) as above?
+
+## Status update (2026-12-17): v1 BUILT & live
+Approved by Parikshith and implemented as proposed: host-authoritative,
+PeerJS cloud broker, 6-letter room codes + ?room= invite links, 2-4 players.
+Shared: dust grid (full ~64KB base64 on join, changed-cell deltas batched
+10x/s), credits, upgrades, helpers, zones, objectives, golden dust.
+Per-player: position, storage/backpack, combo, manual truck, settings.
+Guests predict sweeping locally; host validates sweep/buy/sell/gold intents.
+Guests never write motm-save (session-only progress; solo save untouched);
+host keeps all progress. Host leaving ends the session; guests return to
+their solo Moon. No host migration, no WebSocket relay fallback yet.

@@ -57,6 +57,19 @@ body.touch #touchUI{display:block}
 #btnShop{right:146px;bottom:96px;width:64px;height:64px;font-size:12px}
 #btnDrive{right:52px;bottom:226px;width:72px;height:72px;font-size:12px}
 #minimap{position:fixed;right:18px;bottom:18px;z-index:5;border-radius:16px;border:1px solid var(--line);background:rgba(10,14,22,.72)}
+.coopbox{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+.coopbox h3{margin:0 0 10px;font-size:16px;letter-spacing:.14em;text-transform:uppercase;opacity:.8}
+.cooprow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+.cooprow input{background:rgba(244,241,232,.08);border:1px solid var(--line);border-radius:99px;color:var(--paper);padding:12px 18px;font-size:15px;text-align:center;min-width:0}
+#coopName{width:180px}#coopCode{width:150px;text-transform:uppercase;letter-spacing:.2em}
+.cooprow button{padding:12px 22px;font-size:15px}
+#hostBtn{background:var(--accent2);color:#04141f}
+#joinBtn{background:transparent;color:var(--paper);border:1px solid var(--line)}
+#coopStatus{font-size:13.5px;opacity:.85;min-height:18px}
+#coopBar{top:18px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:10px;font-size:14px;pointer-events:auto}
+#coopBar button{padding:7px 16px;font-size:13px}
+#roomCode{font-weight:800;letter-spacing:.22em;color:var(--accent)}
+.sheet{max-height:94vh;overflow-y:auto}
 @media(max-width:640px){#minimap{width:104px;height:104px}#quest{display:none}}{#credits{font-size:26px}#stats{display:none}.sheet{padding:32px 22px}}
 </style></head><body>
 <div id="game"></div><div id="vignette"></div>
@@ -81,12 +94,20 @@ body.touch #touchUI{display:block}
     <p>The Moon is covered in dust. The Lunar Surface Department sent you to clean it — and the budget only covered a toothbrush. Sweep, sell, upgrade, repeat. Hire astronaut crew, drones and sweep trucks — or drive one yourself.</p>
     <div class="keys"><span><b>WASD</b> move</span><span><b>Mouse</b> look</span><span><b>Hold click</b> sweep</span><span><b>Shift</b> sprint</span><span><b>B</b> upgrades</span><span><b>E</b> drive truck</span></div>
     <button id="play">Start sweeping</button>
+    <div class="coopbox">
+      <h3>👥 Co-op · 2–4 players</h3>
+      <div class="cooprow"><input id="coopName" maxlength="16" placeholder="Your name"></div>
+      <div class="cooprow"><button id="hostBtn">Host co-op</button></div>
+      <div class="cooprow"><input id="coopCode" maxlength="6" placeholder="ROOM CODE"><button id="joinBtn">Join with code</button></div>
+      <div id="coopStatus">Share one Moon, one credit pool, one very dusty job.</div>
+    </div>
   </div>
 </div>
 
 <div id="touchUI"><div id="stick"><div id="stickKnob"></div></div>
 <button class="tbtn" id="btnSweep">SWEEP</button><button class="tbtn" id="btnShop">SHOP</button><button class="tbtn" id="btnDrive">DRIVE</button></div>
 <canvas id="minimap" width="156" height="156"></canvas>
+<div class="hud card" id="coopBar"><span>👥 <span id="roomCode"></span></span><span id="coopPlayers"></span><button id="copyRoomBtn">Copy invite</button><button id="leaveCoopBtn" style="background:transparent;color:var(--paper);border:1px solid var(--line)">Leave</button></div>
 <div class="overlay" id="pause" hidden><div class="sheet" style="text-align:left">
 <h2 style="margin:0 0 6px;font-size:34px">Paused</h2>
 <div class="setrow"><span>Mouse sensitivity</span><input type="range" id="setSens" min="0.3" max="2.5" step="0.05"></div>
@@ -95,7 +116,8 @@ body.touch #touchUI{display:block}
 <div class="setrow"><span>Mute</span><input type="checkbox" id="setMute"></div>
 <div class="setrow"><span>Graphics quality</span><select id="setQuality"><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></div>
 <p style="margin:16px 0"><button id="resumeBtn" style="width:100%">Resume</button></p>
-<button id="resetBtn" style="width:100%;background:transparent;color:#ff8a7a;border:1px solid rgba(255,138,122,.5)">Reset save</button>
+<div class="setrow"><span id="pauseCoop">Co-op: solo</span><button id="pauseLeaveBtn" style="padding:9px 20px;font-size:14px;background:transparent;color:var(--paper);border:1px solid var(--line)">Leave co-op</button></div>
+<button id="resetBtn"  style="width:100%;background:transparent;color:#ff8a7a;border:1px solid rgba(255,138,122,.5)">Reset save</button>
 </div></div>
 <div class="overlay" id="ending" hidden><div class="sheet">
 <div style="font-size:56px">🏆</div><h1>The Moon is <em>clean!</em></h1>
@@ -111,6 +133,7 @@ body.touch #touchUI{display:block}
   </div>
 </div>
 
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -151,13 +174,17 @@ S.stats=Object.assign({playTime:0,dustSold:0,helperShips:0,goldFound:0},S.stats|
 S.valueSum=S.valueSum||0;S.zonesRewarded=S.zonesRewarded||[];
 CONFIG.tools=TOOLS;
 let dustDirty=false;
-function save(){try{const {started,...rest}=S;
+function save(){if(NET.role==='guest')return;try{const {started,...rest}=S;
   rest.truckPos=window.__truckPos||S.truckPos;rest.playerPos=window.__playerPos||S.playerPos;
   if(window.__gridB64)rest.dustGrid=window.__gridB64();
   localStorage.setItem('motm-save',JSON.stringify(rest))}catch(e){}}
 setInterval(()=>{if(S.started)save()},5000);
 addEventListener('beforeunload',()=>save());
 const $=id=>document.getElementById(id);
+const NET={role:'solo',peer:null,code:null,myId:null,myName:'Sweeper',myColor:0xffb02e,
+ conns:new Map(),remotes:new Map(),guestEst:new Map(),soloBackup:null,sweepQueue:[],
+ posAcc:0,deltaAcc:0,stateAcc:0,sweepAcc:0,joining:false};
+const dirtyCells=new Set();
 
 /* ---------- scene ---------- */
 const renderer=new THREE.WebGLRenderer({antialias:true});
@@ -298,7 +325,7 @@ function sweepArea(x,z,radius,rate,dt,shape,heading,addFn){
   if(accepted<=0)break;                            // storage full: stop removing
   const usedDv=dv*(accepted/units);
   dustGrid[i]-=usedDv;if(dustGrid[i]<0.02){gridRemaining-=dustGrid[i];dustGrid[i]=0}
-  gridRemaining-=usedDv;gained+=accepted;valueWeighted+=accepted*zone.value}
+  gridRemaining-=usedDv;dirtyCells.add(i);gained+=accepted;valueWeighted+=accepted*zone.value}
  if(gained>0)eraseVisual(x,z,radius);
  return gained;
 }
@@ -513,7 +540,7 @@ addEventListener('keydown',e=>{keys[e.code]=true;
  if(e.code==='KeyB'&&$('pause').hidden)toggleShop();
  if(!$('shop').hidden&&/^Digit[0-9]$/.test(e.code)){
   const idx=(+e.code.slice(5)+9)%10,u=UPGRADES[idx];
-  if(u){const c=u.cost();if(c!==null&&S.credits>=c){S.credits-=c;u.buy();save();hud();renderShop();blip(990,.1,'triangle',.06)}}}
+  if(u)attemptBuy(u)}
  if(e.code==='Escape'&&S.started)togglePause();
  if(e.code==='Space')sweeping=true});
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space')sweeping=false});
@@ -551,7 +578,7 @@ $('setVol').oninput=e=>{S.settings.volume=+e.target.value;applySettings();save()
 $('setMute').onchange=e=>{S.settings.muted=e.target.checked;applySettings();save()};
 $('setQuality').onchange=e=>{S.settings.quality=e.target.value;applySettings();save()};
 let resetArmed=false;
-$('resetBtn').onclick=()=>{if(!resetArmed){resetArmed=true;$('resetBtn').textContent='Tap again to erase EVERYTHING';return}
+$('resetBtn').onclick=()=>{if(NET.role==='guest'){toast('Leave co-op first — your solo save is safe untouched.');return}if(!resetArmed){resetArmed=true;$('resetBtn').textContent='Tap again to erase EVERYTHING';return}
  localStorage.removeItem('motm-save');location.reload()};
 /* ---------- HUD / toast ---------- */
 let toastT;
@@ -607,8 +634,7 @@ function renderShop(){$('shopCredits').textContent=Math.floor(S.credits);
  $('items').innerHTML=UPGRADES.map((u,i)=>{const c=u.cost();
   return `<div class="item"><div><h3><span style="opacity:.55">${(i+1)%10}.</span> ${u.name()}</h3><p>${u.desc()}</p></div>
   <button data-i="${i}" ${c===null||S.credits<c?'disabled':''}>${c===null?'MAX':c+' credits'}</button></div>`}).join('');
- $('items').querySelectorAll('button').forEach(b=>b.onclick=()=>{const u=UPGRADES[+b.dataset.i],c=u.cost();
-  if(c===null||S.credits<c)return;S.credits-=c;u.buy();save();hud();renderShop()})}
+ $('items').querySelectorAll('button').forEach(b=>b.onclick=()=>attemptBuy(UPGRADES[+b.dataset.i]))}
 function toggleShop(){if(paused)return;const sh=$('shop');
  if(sh.hidden){renderShop();sh.hidden=false;document.exitPointerLock&&document.exitPointerLock()}
  else{sh.hidden=true;if(S.started)renderer.domElement.requestPointerLock()}}
@@ -790,7 +816,8 @@ function updateManualTruck(dt){
  if(Math.abs(truckSpeed)>.6&&S.storage<S.capacity){checkGold(manualTruck.position.x,manualTruck.position.z);
   const fx=manualTruck.position.x+Math.sin(manualTruck.rotation.y)*3.6;
   const fz=manualTruck.position.z+Math.cos(manualTruck.rotation.y)*3.6;
-  sweepHelper(fx,fz,CONFIG.manualTruck.radius,CONFIG.manualTruck.rate*(1+S.truckUp*.6),dt,manualTruck.rotation.y,playerAdd);hud();puff(fx,fz,2)}
+  sweepHelper(fx,fz,CONFIG.manualTruck.radius,CONFIG.manualTruck.rate*(1+S.truckUp*.6),dt,manualTruck.rotation.y,playerAdd);hud();puff(fx,fz,2);
+  if(NET.role==='guest')queueSweepIntent(fx,fz,CONFIG.manualTruck.radius,CONFIG.manualTruck.rate*(1+S.truckUp*.6),dt,'circle',manualTruck.rotation.y)}
  /* chase camera */
  const back=11.5,up=5.2;
  const cx=manualTruck.position.x-Math.sin(manualTruck.rotation.y+yaw*.0)*back;
@@ -892,14 +919,16 @@ function designTick(dt,time){
  for(const g of goldSpots){g.m.material.opacity=.55+Math.sin(time*3+g.pulse)*.25;
   const s=1+Math.sin(time*3+g.pulse)*.07;g.m.scale.set(s,s,1)}
  const pct=cleanedFrac()*100;
- if(milestone<MILESTONES.length&&pct>=MILESTONES[milestone][0]){
+ if(NET.role!=='guest'&&milestone<MILESTONES.length&&pct>=MILESTONES[milestone][0]){
   const bonus=MILESTONES[milestone][1];S.credits+=bonus;
-  toast(`🏅 ${MILESTONES[milestone][0]}% of the Moon cleaned! Department bonus +${bonus} credits`);
+  toast(`🏅 ${MILESTONES[milestone][0]}% of the Moon cleaned! Department bonus +${bonus} credits`);coopEventToast(`🏅 ${MILESTONES[milestone][0]}% cleaned! +${bonus} credits`);
   blip(880,.16,'triangle',.07);setTimeout(()=>blip(1320,.2,'triangle',.07),120);
   milestone++;S.milestone=milestone;save();hud()}
- objectivesTick(dt);conveyorTick(dt);
+ if(NET.role!=='guest'){objectivesTick(dt);conveyorTick(dt)}
 }
 function checkGold(x,z){
+ if(NET.role==='guest'){for(const g of goldSpots)if(Math.hypot(x-g.x,z-g.z)<3.2){
+   coopSend({t:'gold',x:g.x,z:g.z});g.m.visible=false;g.sparkle.visible=false;return}return}
  for(let i=goldSpots.length-1;i>=0;i--){const g=goldSpots[i];
   if(Math.hypot(x-g.x,z-g.z)<3.2){
    const bonus=25+Math.floor(Math.random()*55);
@@ -940,6 +969,7 @@ const rocket=new THREE.Group();scene.add(rocket);rocket.visible=false;
 }
 let rocketState=null;
 function launchRocket(dep){
+ if(NET.role==='host')coopSendAll({t:'rocket',x:dep.x,z:dep.z});
  if(rocketState)return;
  rocket.position.set(dep.x,0,dep.z);rocket.visible=true;
  rocketState={t:0};launchSound();puff(dep.x,dep.z,30)}
@@ -1121,7 +1151,7 @@ function objectivesTick(dt){
  for(const o of OBJECTIVES){
   if(S.objectivesClaimed.includes(o.id))continue;
   if(o.get()>=o.target){S.objectivesClaimed.push(o.id);S.credits+=o.reward;
-   toast(`🎯 Objective complete: ${o.label} (+${o.reward} credits)`);
+   toast(`🎯 Objective complete: ${o.label} (+${o.reward} credits)`);coopEventToast(`🎯 Objective complete: ${o.label} (+${o.reward})`);
    blip(1040,.16,'triangle',.07);save();hud()}}
  const active=OBJECTIVES.filter(o=>!S.objectivesClaimed.includes(o.id)).slice(0,3);
  $('quest').innerHTML=active.length?active.map(o=>{
@@ -1134,7 +1164,7 @@ function objectivesTick(dt){
  for(let z=0;z<S.zonesUnlocked;z++){
   if(!S.zonesRewarded.includes(z)&&zoneCleanedFrac(z)>=.95){
    S.zonesRewarded.push(z);S.credits+=CONFIG.zones[z].reward;
-   toast(`🗺️ ${CONFIG.zones[z].name} finished! +${CONFIG.zones[z].reward} credits`);
+   toast(`🗺️ ${CONFIG.zones[z].name} finished! +${CONFIG.zones[z].reward} credits`);coopEventToast(`🗺️ ${CONFIG.zones[z].name} finished! +${CONFIG.zones[z].reward} credits`);
    blip(880,.2,'triangle',.08);save();hud()}}
  /* ending */
  if(!S.ended&&cleanedFrac()>=.999){
@@ -1143,11 +1173,11 @@ function objectivesTick(dt){
   $('endStats').textContent=`100% clean in ${mins}m ${secs}s · ${S.stats.dustSold} dust sold · `+
    `${S.ships+S.stats.helperShips} shipments · ${S.stats.goldFound} golden patches · NG+ level ${S.ngPlus}. `+
    `The Department sends its regards (and no bonus).`;
-  $('ending').hidden=false;document.exitPointerLock&&document.exitPointerLock();
+  $('ending').hidden=false;coopSendAll({t:'ending'});document.exitPointerLock&&document.exitPointerLock();
   launchSound()}
 }
 $('keepPlayingBtn').onclick=()=>{$('ending').hidden=true};
-$('ngPlusBtn').onclick=()=>{
+$('ngPlusBtn').onclick=()=>{if(NET.role==='guest'){toast('Only the host can start New Game+.');return}
  S.ngPlus++;S.ended=false;S.milestone=0;milestone=0;
  S.objectivesClaimed=[];S.zonesRewarded=[];
  for(let i=0;i<dustGrid.length;i++){const gx=i%GRID,gy=(i/GRID)|0;
@@ -1155,7 +1185,7 @@ $('ngPlusBtn').onclick=()=>{
   dustGrid[i]=Math.hypot(x,z)<WORLD/2-2?1:0}
  gridRemaining=gridTotal;repaintDust();save();hud();
  $('ending').hidden=true;
- toast(`🌕 New Game+ ${S.ngPlus}: dust is tougher, pay is richer. Go again!`)};
+ toast(`🌕 New Game+ ${S.ngPlus}: dust is tougher, pay is richer. Go again!`);coopFullSync()};
 
 buildExtraDepots();
 /* helpers seek the dustiest nearby cell instead of random points */
@@ -1190,9 +1220,426 @@ function minimapTick(dt){
  goldSpots.forEach(g=>dot(g.x,g.z,'#ffe27a',3));
  helpers.forEach(g=>dot(g.position.x,g.position.z,'#57c7ff',2.6));
  dot(manualTruck.position.x,manualTruck.position.z,'#7CFC9A',3.4);
+ NET.remotes.forEach(r=>dot(r.x,r.z,'#'+r.color.toString(16).padStart(6,'0'),3.6));
  dot(camera.position.x,camera.position.z,'#ffffff',4);
  mm.strokeStyle='rgba(244,241,232,.35)';mm.beginPath();mm.arc(C,C,C-2,0,7);mm.stroke();
 }
+
+/* ---------- co-op v1: host-authoritative, PeerJS room codes [motm-coop] ----------
+   Solo is untouched when NET.role==='solo'. Host owns dust grid, credits,
+   upgrades, helpers, objectives. Guests predict sweeping locally and send
+   intents; host validates and broadcasts grid deltas + shared state.
+   Guests never write motm-save: their solo progress stays intact. */
+/* COOP-PURE-START */
+const COOP_COLORS=[0xffb02e,0x14b8c4,0xe84393,0x7c5cff];
+const COOP_CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function makeRoomCode(){let s='';for(let i=0;i<6;i++)s+=COOP_CODE_CHARS[Math.random()*COOP_CODE_CHARS.length|0];return s}
+/* delta: cells = [[index, byteValue],...] -> base64 of 3 bytes/cell (idx hi, idx lo, value) */
+function encodeDelta(cells){const b=new Uint8Array(cells.length*3);
+ cells.forEach(([i,v],k)=>{b[k*3]=(i>>8)&255;b[k*3+1]=i&255;b[k*3+2]=v&255});
+ let bin='';for(let i=0;i<b.length;i+=8192)bin+=String.fromCharCode.apply(null,b.subarray(i,i+8192));
+ return btoa(bin)}
+function decodeDelta(b64){try{const bin=atob(b64),out=[];
+ for(let k=0;k+2<bin.length;k+=3)out.push([(bin.charCodeAt(k)<<8)|bin.charCodeAt(k+1),bin.charCodeAt(k+2)]);
+ return out}catch(e){return[]}}
+/* apply absolute cell values to a grid; returns net change in remaining dust */
+function applyDeltaToGrid(grid,cells){let change=0;
+ for(const [i,v] of cells){if(i<0||i>=grid.length)continue;
+  const nv=v/255;change+=nv-grid[i];grid[i]=nv}
+ return change}
+/* host-side sanity check on a guest sweep intent */
+function validateSweep(it,tool,WORLD){
+ if(!it||typeof it.x!=='number'||typeof it.z!=='number')return null;
+ if(Math.hypot(it.x,it.z)>WORLD/2)return null;
+ const radius=Math.min(Math.max(+it.radius||0,0),tool.radius+1.5);
+ const rate=Math.min(Math.max(+it.rate||0,0),tool.rate*1.25);
+ const dt=Math.min(Math.max(+it.dt||0,0),0.6);
+ if(radius<=0||rate<=0||dt<=0)return null;
+ return{x:it.x,z:it.z,radius,rate,dt,
+  shape:['circle','rect','cone'].includes(it.shape)?it.shape:'circle',
+  heading:+it.heading||0}}
+/* COOP-PURE-END */
+
+const SHARED_FIELDS=['credits','tool','capacity','speed','drones','robots','truck','zonesUnlocked',
+ 'depotAuto','depotFast','extraDepots','conveyor','truckUp','ngPlus','milestone','ships','ended'];
+function sharedState(){const o={};SHARED_FIELDS.forEach(k=>o[k]=S[k]);
+ o.objectivesClaimed=[...S.objectivesClaimed];o.zonesRewarded=[...S.zonesRewarded];
+ o.stats={...S.stats};return o}
+function applySharedState(o){if(!o)return;
+ SHARED_FIELDS.forEach(k=>{if(o[k]!==undefined)S[k]=o[k]});
+ if(o.objectivesClaimed)S.objectivesClaimed=o.objectivesClaimed;
+ if(o.zonesRewarded)S.zonesRewarded=o.zonesRewarded;
+ if(o.stats)S.stats=Object.assign(S.stats,o.stats);
+ milestone=S.milestone||0;
+ buildTool();buildExtraDepots();if(S.conveyor)buildConveyor();
+ if(conveyorGroup)conveyorGroup.visible=!!S.conveyor;
+ hud();if(!$('shop').hidden)renderShop()}
+function goldList(){return goldSpots.map(g=>[Math.round(g.x*10)/10,Math.round(g.z*10)/10])}
+function syncGold(list){if(!list)return;
+ while(goldSpots.length>list.length){const g=goldSpots.pop();scene.remove(g.m);scene.remove(g.sparkle)}
+ list.forEach(([x,z],i)=>{let g=goldSpots[i];
+  if(!g){spawnGold();g=goldSpots[goldSpots.length-1]}
+  g.x=x;g.z=z;g.m.position.set(x,.05,z);g.sparkle.position.set(x,1.1,z);
+  g.m.visible=true;g.sparkle.visible=true})}
+function helperList(){return helpers.map(g=>({kind:g.userData.kind,
+ x:Math.round(g.position.x*10)/10,z:Math.round(g.position.z*10)/10,
+ ry:Math.round(g.rotation.y*100)/100}))}
+function coopStatus(msg){$('coopStatus').textContent=msg}
+function coopSend(msg){const c=NET.conns.get('host');if(c&&c.open)try{c.send(msg)}catch(e){}}
+function coopSendAll(msg){if(NET.role!=='host')return;
+ NET.conns.forEach(c=>{if(c.open)try{c.send(msg)}catch(e){}})}
+function coopEventToast(msg){if(NET.role==='host')coopSendAll({t:'toast',msg})}
+function coopFullSync(){if(NET.role!=='host')return;
+ coopSendAll({t:'full',grid:window.__gridB64(),state:sharedState(),gold:goldList()})}
+function attemptBuy(u){
+ if(NET.role==='guest'){coopSend({t:'buy',id:u.id});toast('🛒 Purchase requested…');return}
+ const c=u.cost();if(c===null||S.credits<c)return;
+ S.credits-=c;u.buy();save();hud();renderShop();blip(990,.1,'triangle',.06);
+ if(NET.role==='host'){coopSendAll({t:'state',state:sharedState(),gold:goldList()});
+  coopEventToast(`🛒 ${NET.myName} bought an upgrade`)}}
+function queueSweepIntent(x,z,radius,rate,dt,shape,heading){
+ NET.sweepQueue.push({x,z,radius,rate,dt,shape,heading});
+ if(NET.sweepQueue.length>40)flushSweepIntents()}
+function flushSweepIntents(){if(!NET.sweepQueue.length)return;
+ coopSend({t:'sweep',items:NET.sweepQueue.splice(0)})}
+
+/* remote player avatars */
+function ensureRemote(id,name,color){
+ let r=NET.remotes.get(id);if(r){r.name=name;r.color=color;return r}
+ const astro=makeAstronaut(color);astro.userData.brush.visible=false;scene.add(astro);
+ const label=textSprite(name,'#'+color.toString(16).padStart(6,'0'),58);
+ label.scale.set(5.2,.82,1);label.position.y=3.1;astro.add(label);
+ const truckMesh=makeTruck();truckMesh.visible=false;scene.add(truckMesh);
+ r={id,name,color,astro,truckMesh,x:0,z:8,yaw:0,tx:0,tz:8,tryaw:0,driving:false,tool:0,sweeping:false};
+ astro.position.set(0,0,8);NET.remotes.set(id,r);updateCoopBar();return r}
+function removeRemote(id){const r=NET.remotes.get(id);if(!r)return;
+ scene.remove(r.astro);scene.remove(r.truckMesh);NET.remotes.delete(id);updateCoopBar()}
+function updateCoopBar(){
+ const bar=$('coopBar');
+ if(NET.role==='solo'){bar.style.display='none';$('pauseCoop').textContent='Co-op: solo';return}
+ bar.style.display='flex';$('roomCode').textContent=NET.code||'······';
+ const names=[NET.myName+' (you'+(NET.role==='host'?', host':'')+')'];
+ NET.remotes.forEach(r=>names.push(r.name));
+ $('coopPlayers').textContent=names.join(' · ');
+ $('pauseCoop').textContent=`Co-op: ${NET.role} · room ${NET.code} · ${names.length} player(s)`}
+function myPosMsg(){return{t:'pos',x:camera.position.x,z:camera.position.z,yaw,
+ driving,tool:S.tool,sweeping:!!sweeping,
+ tx:manualTruck.position.x,tz:manualTruck.position.z,tryaw:manualTruck.rotation.y}}
+function applyRemotePos(r,m){
+ r.driving=!!m.driving;r.tool=m.tool||0;r.sweeping=!!m.sweeping;
+ if(r.driving){r.tx=m.tx;r.tz=m.tz;r.tryaw=m.tryaw}
+ else{r.tx=m.x;r.tz=m.z;r.tryaw=m.yaw}}
+function coopHelperLerp(dt){ /* guests: helper meshes follow host positions */
+ for(const g of helpers){const u=g.userData;
+  if(u.netX===undefined)continue;
+  g.position.x+=(u.netX-g.position.x)*Math.min(1,dt*5);
+  g.position.z+=(u.netZ-g.position.z)*Math.min(1,dt*5);
+  let dy=(u.netRy||0)-g.rotation.y;
+  while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
+  g.rotation.y+=dy*Math.min(1,dt*5);
+  if(u.kind==='drone'){g.position.y=u.hover+Math.sin(clock.elapsedTime*3+g.position.x)*.14;
+   u.rotors.forEach(r=>r.rotation.y+=dt*38);if(u.brush)u.brush.rotation.y+=dt*9}
+  if(u.brush&&u.kind==='truck')u.brush.children.forEach(c=>c.rotation.y+=dt*13);
+  if(u.arms){const w=Math.sin(clock.elapsedTime*5.2+u.phase);
+   u.arms[0].rotation.x=-.55+w*.4;u.arms[1].rotation.x=-.55-w*.4;
+   u.legs[0].rotation.x=w*.55;u.legs[1].rotation.x=-w*.55;
+   g.position.y=Math.abs(Math.sin(clock.elapsedTime*5.2+u.phase))*.09}
+  if(u.wheels)u.wheels.forEach(w=>w.rotation.x+=dt*4)}}
+function syncHelperMeshes(list){if(!list)return;
+ while(helpers.length>list.length){const g=helpers.pop();scene.remove(g)}
+ list.forEach((h,i)=>{let g=helpers[i];
+  if(!g||g.userData.kind!==h.kind){
+   if(g)scene.remove(g);
+   g=h.kind==='drone'?makeDrone():h.kind==='robot'?makeAstronaut(COOP_COLORS[i%4]):makeTruck();
+   g.userData.storage=0;g.userData.capacity=CONFIG.helper[h.kind].capacity;
+   g.position.set(h.x,g.userData.hover||0,h.z);scene.add(g);helpers[i]=g}
+  g.userData.netX=h.x;g.userData.netZ=h.z;g.userData.netRy=h.ry})}
+
+/* ---------- host side ---------- */
+function hostPlayerList(){
+ const list=[{id:'host',name:NET.myName,color:NET.myColor,...myPosMsg()}];
+ NET.remotes.forEach(r=>list.push({id:r.id,name:r.name,color:r.color,
+  x:r.tx,z:r.tz,yaw:r.tryaw,driving:r.driving,tool:r.tool,sweeping:r.sweeping,
+  tx:r.tx,tz:r.tz,tryaw:r.tryaw}));
+ return list}
+function handleGuestMessage(conn,m){
+ const id=conn.peer,r=NET.remotes.get(id);
+ if(!m||!m.t)return;
+ if(m.t==='pos'&&r){applyRemotePos(r,m);return}
+ if(m.t==='sweep'&&Array.isArray(m.items)){
+  const est=NET.guestEst.get(id)||{storage:0};
+  for(const raw of m.items.slice(0,60)){
+   const it=validateSweep(raw,TOOLS[S.tool],WORLD);if(!it)continue;
+   /* truck brush is wider than early tools: allow its radius/rate too */
+   const truckRate=CONFIG.manualTruck.rate*(1+S.truckUp*.6);
+   if(raw.radius>it.radius&&raw.radius<=CONFIG.manualTruck.radius+1){
+    it.radius=Math.min(raw.radius,CONFIG.manualTruck.radius+1);
+    it.rate=Math.min(raw.rate||it.rate,truckRate*1.25)}
+   sweepArea(it.x,it.z,it.radius,it.rate,it.dt,it.shape,it.heading,(units)=>{
+    const acc=Math.min(units,Math.max(0,S.capacity-est.storage));
+    est.storage+=acc;return acc})}
+  NET.guestEst.set(id,est);return}
+ if(m.t==='buy'){
+  const u=UPGRADES.find(x=>x.id===m.id);if(!u)return;
+  const c=u.cost();
+  if(c===null||S.credits<c){try{conn.send({t:'toast',msg:'🛒 Not enough shared credits (or maxed)'})}catch(e){}return}
+  S.credits-=c;u.buy();save();hud();if(!$('shop').hidden)renderShop();
+  coopSendAll({t:'state',state:sharedState(),gold:goldList()});
+  coopEventToast(`🛒 ${r?r.name:'A guest'} bought an upgrade`);
+  toast(`🛒 ${r?r.name:'A guest'} bought an upgrade`);return}
+ if(m.t==='sell'){
+  const est=NET.guestEst.get(id)||{storage:0};
+  const sold=Math.max(0,Math.min(Math.floor(m.sold||0),S.capacity+2,Math.floor(est.storage)+10));
+  if(sold<1)return;
+  const mult=Math.min(CONFIG.combo.maxMult,Math.max(1,+m.mult||1));
+  const avgV=Math.min(3,Math.max(.5,+m.avgV||1));
+  const pay=Math.round(sold*CONFIG.saleValue*mult*avgV*(1+S.ngPlus*.25));
+  S.credits+=pay;S.ships++;S.stats.dustSold+=sold;
+  est.storage=Math.max(0,est.storage-sold);NET.guestEst.set(id,est);
+  const dep=nearestDepot(r?r.tx:0,r?r.tz:0);launchRocket(dep);
+  save();hud();
+  coopSendAll({t:'state',state:sharedState(),gold:goldList()});
+  coopEventToast(`🚀 ${r?r.name:'A guest'} sold ${sold} dust → +${pay} credits`);
+  toast(`🚀 ${r?r.name:'A guest'} sold ${sold} dust → +${pay} credits`);return}
+ if(m.t==='gold'){
+  const i=goldSpots.findIndex(g=>Math.hypot(g.x-m.x,g.z-m.z)<4.5);
+  if(i<0)return;
+  const g=goldSpots[i],bonus=CONFIG.gold.min+Math.floor(Math.random()*(CONFIG.gold.max-CONFIG.gold.min));
+  S.credits+=bonus;S.stats.goldFound++;
+  scene.remove(g.m);scene.remove(g.sparkle);goldSpots.splice(i,1);spawnGold();
+  puff(g.x,g.z,22);save();hud();
+  coopSendAll({t:'state',state:sharedState(),gold:goldList()});
+  coopEventToast(`✨ ${r?r.name:'A guest'} found golden dust! +${bonus} credits`);
+  toast(`✨ ${r?r.name:'A guest'} found golden dust! +${bonus} credits`);return}
+ if(m.t==='conveyor'){
+  if(!S.conveyor)return;
+  const units=Math.max(0,Math.min(+m.units||0,S.capacity+2));
+  if(units<1)return;
+  beltQueue.push({t:0,units,value:Math.min(3,Math.max(.5,+m.avgV||1)),
+   mult:Math.min(CONFIG.combo.maxMult,Math.max(1,+m.mult||1))});
+  const est=NET.guestEst.get(id)||{storage:0};
+  est.storage=Math.max(0,est.storage-units);NET.guestEst.set(id,est);return}
+}
+function startHost(){
+ if(NET.role!=='solo'){toast('Already in co-op. Leave first.');return}
+ if(typeof Peer==='undefined'){coopStatus('⚠️ Co-op library failed to load (offline?). Solo still works.');
+  toast('⚠️ Co-op unavailable right now — solo still works');return}
+ NET.myName=($('coopName').value.trim()||'Sweeper').slice(0,16);
+ localStorage.setItem('motm-name',NET.myName);
+ ensureAudio();
+ const code=makeRoomCode();
+ coopStatus('Creating room…');
+ const peer=new Peer('motm-'+code.toLowerCase());
+ NET.peer=peer;
+ peer.on('open',()=>{
+  NET.role='host';NET.code=code;NET.myId='host';NET.myColor=COOP_COLORS[0];
+  $('menu').hidden=true;S.started=true;
+  if(!document.body.classList.contains('touch'))renderer.domElement.requestPointerLock();
+  updateCoopBar();
+  toast(`👥 Hosting! Room code ${code} — friends join from the menu`);
+  coopStatus('Hosting room '+code)});
+ peer.on('connection',conn=>{
+  conn.on('open',()=>{
+   if(NET.remotes.size>=3){try{conn.send({t:'full-room'})}catch(e){}
+    setTimeout(()=>conn.close(),400);return}
+   NET.conns.set(conn.peer,conn)});
+  conn.on('data',m=>{
+   if(m&&m.t==='hello'){
+    const color=COOP_COLORS[(NET.remotes.size+1)%4];
+    const r=ensureRemote(conn.peer,(m.name||'Sweeper').slice(0,16),color);
+    NET.guestEst.set(conn.peer,{storage:0});
+    try{conn.send({t:'welcome',yourId:conn.peer,color,code:NET.code,
+     grid:window.__gridB64(),state:sharedState(),gold:goldList(),
+     players:hostPlayerList(),helpers:helperList()})}catch(e){}
+    toast(`👥 ${r.name} joined the Moon!`);
+    coopEventToast(`👥 ${r.name} joined the Moon!`);updateCoopBar();return}
+   handleGuestMessage(conn,m)});
+  const drop=()=>{const r=NET.remotes.get(conn.peer);
+   NET.conns.delete(conn.peer);NET.guestEst.delete(conn.peer);removeRemote(conn.peer);
+   if(r){toast(`👋 ${r.name} left`);coopEventToast(`👋 ${r.name} left`)}};
+  conn.on('close',drop);conn.on('error',drop)});
+ peer.on('error',e=>{
+  if(e.type==='unavailable-id'&&NET.role==='solo'){peer.destroy();NET.peer=null;startHost();return}
+  coopStatus('⚠️ Co-op error: '+(e.type||e.message||'connection failed')+'. Solo still works.');
+  if(NET.role==='solo'){try{peer.destroy()}catch(_){}NET.peer=null}});
+}
+
+/* ---------- guest side ---------- */
+function joinRoom(){
+ if(NET.role!=='solo'||NET.joining)return;
+ const code=$('coopCode').value.trim().toUpperCase();
+ if(code.length!==6){coopStatus('Enter the 6-letter room code from your host.');return}
+ if(typeof Peer==='undefined'){coopStatus('⚠️ Co-op library failed to load (offline?). Solo still works.');
+  toast('⚠️ Co-op unavailable right now — solo still works');return}
+ NET.myName=($('coopName').value.trim()||'Sweeper').slice(0,16);
+ localStorage.setItem('motm-name',NET.myName);
+ ensureAudio();NET.joining=true;
+ coopStatus('Joining room '+code+'…');
+ /* snapshot solo progress; save() is blocked while guest, so the file is safe too */
+ save();NET.soloBackup=JSON.parse(localStorage.getItem('motm-save')||'{}');
+ const peer=new Peer();NET.peer=peer;
+ const fail=msg=>{NET.joining=false;coopStatus('⚠️ '+msg+' Solo still works.');
+  try{peer.destroy()}catch(e){}if(NET.role==='solo')NET.peer=null};
+ peer.on('open',()=>{
+  const conn=peer.connect('motm-'+code.toLowerCase(),{reliable:true});
+  NET.conns.set('host',conn);
+  const joinTimer=setTimeout(()=>{if(NET.role==='solo')fail('No answer from host — check the code.')},12000);
+  conn.on('open',()=>{try{conn.send({t:'hello',name:NET.myName})}catch(e){}});
+  conn.on('data',m=>{
+   if(!m||!m.t)return;
+   if(m.t==='welcome'){
+    clearTimeout(joinTimer);NET.joining=false;
+    NET.role='guest';NET.code=m.code;NET.myId=m.yourId;NET.myColor=m.color;
+    S.storage=0;S.valueSum=0;S.bankedMult=1;combo=0;
+    if(m.grid&&loadGrid(m.grid))repaintDust();
+    applySharedState(m.state);syncGold(m.gold);syncHelperMeshes(m.helpers);
+    (m.players||[]).forEach(p=>{if(p.id!==NET.myId){
+     const r=ensureRemote(p.id,p.name,p.color);applyRemotePos(r,p);
+     r.x=r.tx;r.z=r.tz;r.yaw=r.tryaw}});
+    camera.position.set(4,1.7,12);yaw=0;
+    manualTruck.position.set(9,0,9);manualTruck.rotation.y=-.6;driving=false;
+    $('menu').hidden=true;S.started=true;
+    if(!document.body.classList.contains('touch'))renderer.domElement.requestPointerLock();
+    updateCoopBar();hud();
+    toast(`👥 Joined room ${m.code}! Shared Moon, shared credits. Your solo save is untouched.`);
+    return}
+   if(NET.role!=='guest')return;
+   if(m.t==='delta'){const cells=decodeDelta(m.d);
+    gridRemaining+=applyDeltaToGrid(dustGrid,cells);
+    const px=TEX/GRID;
+    for(const [i,v] of cells){const gx=i%GRID,gy=(i/GRID)|0;
+     ux.clearRect(gx*px,gy*px,px+1,px+1);
+     if(v>10){ux.fillStyle=`rgba(148,150,168,${(.88*v/255).toFixed(3)})`;
+      ux.fillRect(gx*px,gy*px,px+1,px+1)}}
+    dustDirty=true;hud();return}
+   if(m.t==='full'){if(m.grid&&loadGrid(m.grid))repaintDust();
+    applySharedState(m.state);syncGold(m.gold);return}
+   if(m.t==='state'){applySharedState(m.state);syncGold(m.gold);return}
+   if(m.t==='players'){
+    const seen=new Set();
+    (m.list||[]).forEach(p=>{if(p.id===NET.myId)return;seen.add(p.id);
+     const r=ensureRemote(p.id,p.name,p.color);applyRemotePos(r,p)});
+    [...NET.remotes.keys()].forEach(id=>{if(!seen.has(id))removeRemote(id)});
+    syncHelperMeshes(m.helpers);updateCoopBar();return}
+   if(m.t==='toast'){toast(m.msg);return}
+   if(m.t==='rocket'){if(!rocketState){rocket.position.set(m.x,0,m.z);
+     rocket.visible=true;rocketState={t:0};launchSound()}return}
+   if(m.t==='ending'){$('endStats').textContent='100% clean — the whole crew did it! The host can start New Game+.';
+    $('ending').hidden=false;return}
+   if(m.t==='full-room'){fail('That room is full (4 players).');return}
+  });
+  const hostGone=()=>{if(NET.role==='guest'){
+    toast('⚠️ Host left — back to your solo Moon, save intact.');
+    leaveCoop(true)}};
+  conn.on('close',hostGone);conn.on('error',hostGone)});
+ peer.on('error',e=>{
+  if(NET.role==='solo')fail(e.type==='peer-unavailable'
+   ?'Room not found — check the code and that the host is in-game.'
+   :'Co-op error: '+(e.type||'connection failed')+'.')});
+}
+
+/* ---------- leave / restore solo ---------- */
+function restoreSolo(){
+ const b=NET.soloBackup||{};
+ const keepSettings=S.settings;
+ Object.keys(S).forEach(k=>{if(k!=='settings'&&k!=='started')delete S[k]});
+ Object.assign(S,{credits:0,storage:0,capacity:CONFIG.storage.start,tool:0,speed:7,ships:0,
+  drones:0,robots:0,truck:0,milestone:0,bankedMult:1,zonesUnlocked:1,depotAuto:0,depotFast:0,
+  extraDepots:0,conveyor:0,truckUp:0,ngPlus:0,objectivesClaimed:[],zonesRewarded:[],
+  stats:{playTime:0,dustSold:0,helperShips:0,goldFound:0},ended:false,valueSum:0},b);
+ S.settings=keepSettings;S.started=true;
+ milestone=S.milestone||0;combo=0;
+ if(S.dustGrid&&loadGrid(S.dustGrid))repaintDust();
+ else{for(let i=0;i<dustGrid.length;i++){const gx=i%GRID,gy=(i/GRID)|0;
+   const x=(gx+.5)*CELL-WORLD/2,z=(gy+.5)*CELL-WORLD/2;
+   dustGrid[i]=Math.hypot(x,z)<WORLD/2-2?1:0}
+  gridRemaining=gridTotal;repaintDust()}
+ while(helpers.length){const g=helpers.pop();scene.remove(g)}
+ spawnHelpers();
+ while(depots.length>1){const d=depots.pop();scene.remove(d.group)}
+ buildExtraDepots();
+ if(conveyorGroup)conveyorGroup.visible=!!S.conveyor;
+ if(S.conveyor)buildConveyor();
+ while(goldSpots.length){const g=goldSpots.pop();scene.remove(g.m);scene.remove(g.sparkle)}
+ for(let i=0;i<CONFIG.gold.count;i++)spawnGold();
+ if(S.truckPos){manualTruck.position.set(S.truckPos.x,0,S.truckPos.z);manualTruck.rotation.y=S.truckPos.ry||0}
+ if(S.playerPos){camera.position.set(S.playerPos.x,1.7,S.playerPos.z);yaw=S.playerPos.yaw||0}
+ driving=false;toolGroup.visible=true;manualSign.visible=true;
+ buildTool();hud()}
+function leaveCoop(hostLeft){
+ if(NET.role==='solo')return;
+ const wasGuest=NET.role==='guest';
+ NET.conns.forEach(c=>{try{c.close()}catch(e){}});
+ NET.conns.clear();
+ if(NET.peer){try{NET.peer.destroy()}catch(e){}NET.peer=null}
+ [...NET.remotes.keys()].forEach(removeRemote);
+ NET.role='solo';NET.code=null;NET.joining=false;dirtyCells.clear();
+ updateCoopBar();
+ if(wasGuest){restoreSolo();
+  if(!hostLeft)toast('👋 Left co-op — back to your solo Moon, save intact.')}
+ else{save();toast('👥 Co-op closed. Your Moon and progress are saved.')}}
+
+/* ---------- per-frame co-op tick ---------- */
+function coopTick(dt,time){
+ /* interpolate remote avatars */
+ NET.remotes.forEach(r=>{
+  r.x+=(r.tx-r.x)*Math.min(1,dt*8);r.z+=(r.tz-r.z)*Math.min(1,dt*8);
+  let dy=r.tryaw-r.yaw;while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
+  r.yaw+=dy*Math.min(1,dt*8);
+  r.astro.visible=!r.driving;r.truckMesh.visible=r.driving;
+  if(r.driving){r.truckMesh.position.set(r.x,0,r.z);r.truckMesh.rotation.y=r.yaw;
+   r.truckMesh.userData.brush.children.forEach(c=>c.rotation.y+=dt*12);
+   r.truckMesh.userData.wheels.forEach(w=>w.rotation.x+=dt*5)}
+  else{r.astro.position.set(r.x,Math.abs(Math.sin(time*5.2))*.06,r.z);
+   r.astro.rotation.y=r.yaw;
+   const u=r.astro.userData;
+   if(u.arms){const w=Math.sin(time*5.2);
+    u.arms[0].rotation.x=-.55+w*.4;u.arms[1].rotation.x=-.55-w*.4;
+    u.legs[0].rotation.x=w*.55;u.legs[1].rotation.x=-w*.55}}});
+ if(NET.role==='solo'){dirtyCells.clear();return}
+ NET.posAcc+=dt;NET.deltaAcc+=dt;NET.stateAcc+=dt;NET.sweepAcc+=dt;
+ if(NET.role==='guest'){
+  if(NET.sweepAcc>.1){NET.sweepAcc=0;flushSweepIntents()}
+  if(NET.posAcc>.066){NET.posAcc=0;coopSend(myPosMsg())}
+  /* conveyor drop intent */
+  if(S.conveyor&&S.storage>=1&&!driving&&
+     Math.hypot(camera.position.x-BELT_FROM.x,camera.position.z-BELT_FROM.z)<3){
+   const units=S.storage,avgV=S.storage>0?(S.valueSum||S.storage)/S.storage:1;
+   coopSend({t:'conveyor',units,avgV,mult:S.bankedMult});
+   S.storage=0;S.valueSum=0;S.bankedMult=1;combo=0;$('combo').style.opacity=0;hud()}
+  dirtyCells.clear();
+ }
+ if(NET.role==='host'){
+  if(NET.deltaAcc>.1){NET.deltaAcc=0;
+   if(dirtyCells.size){
+    const cells=[...dirtyCells].map(i=>[i,Math.round(dustGrid[i]*255)]);
+    dirtyCells.clear();
+    coopSendAll({t:'delta',d:encodeDelta(cells)})}}
+  if(NET.posAcc>.066){NET.posAcc=0;
+   coopSendAll({t:'players',list:hostPlayerList(),helpers:helperList()})}
+  if(NET.stateAcc>1){NET.stateAcc=0;
+   coopSendAll({t:'state',state:sharedState(),gold:goldList()})}
+ }
+}
+/* UI wiring */
+$('coopName').value=localStorage.getItem('motm-name')||'';
+{const roomParam=new URLSearchParams(location.search).get('room');
+ if(roomParam)$('coopCode').value=roomParam.toUpperCase().slice(0,6)}
+$('hostBtn').onclick=startHost;
+$('joinBtn').onclick=joinRoom;
+$('coopCode').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom()});
+$('leaveCoopBtn').onclick=()=>leaveCoop(false);
+$('pauseLeaveBtn').onclick=()=>{leaveCoop(false);togglePause(false)};
+$('copyRoomBtn').onclick=()=>{
+ const link=location.origin+location.pathname+'?room='+(NET.code||'');
+ const text=`Join my Man on the Moon co-op! Room code ${NET.code} — ${link}`;
+ if(navigator.clipboard)navigator.clipboard.writeText(text)
+  .then(()=>toast('📋 Invite copied — send it to your crew'))
+  .catch(()=>prompt('Copy your invite:',text));
+ else prompt('Copy your invite:',text)};
+updateCoopBar();
+
+
 /* ---------- gameplay ---------- */
 const clock=new THREE.Clock();let sellCooldown=0,bobT=0;
 function sweepAt(x,z,dt){
@@ -1225,6 +1672,7 @@ function animate(){
   sweepRing.material.opacity=active?.95:.35}
  if(active){const gx=aim.x,gz=aim.z;
   const gained=sweepAt(gx,gz,dt);hud();checkGold(gx,gz);
+  if(NET.role==='guest')queueSweepIntent(gx,gz,TOOLS[S.tool].radius,TOOLS[S.tool].rate,dt,TOOLS[S.tool].shape||'circle',yaw);
   if(gained>0){combo+=dt*7;comboTimer=1.6;
    if(combo>=10){$('combo').textContent='🔥 x'+Math.min(5,1+Math.floor(combo/18))+' combo';$('combo').style.opacity=1}
    if(Math.random()<dt*3)blip(420+Math.min(combo*6,420),.05,'sine',.018)}sweepRing.visible=true;sweepRing.position.x=gx;sweepRing.position.z=gz;const rr=TOOLS[S.tool].radius;sweepRing.scale.set(rr,rr,1);
@@ -1238,13 +1686,20 @@ function animate(){
  const nearDep=nearestDepot(sellPos.x,sellPos.z);
  const dd=Math.hypot(sellPos.x-nearDep.x,sellPos.z-nearDep.z);
  const sellR=S.depotAuto?CONFIG.depot.autoCollectRadius:CONFIG.depot.sellRadius;
- if(dd<sellR&&S.storage>=1&&sellCooldown<=0){
+ if(NET.role==='guest'&&dd<sellR&&S.storage>=1&&sellCooldown<=0){
+  const sold=Math.floor(S.storage),avgV=S.storage>0?(S.valueSum||S.storage)/S.storage:1;
+  coopSend({t:'sell',sold,mult:S.bankedMult,avgV});
+  S.storage-=sold;S.valueSum=Math.max(0,(S.valueSum||0)-sold*avgV);S.bankedMult=1;combo=0;$('combo').style.opacity=0;
+  sellCooldown=CONFIG.depot.cooldown/(S.depotFast?2.5:1);
+  launchRocket(nearDep);hud();toast(`🚀 Shipment sent: ${sold} dust (host confirming…)`);
+  blip(740,.15,'triangle',.07);
+ }else if(dd<sellR&&S.storage>=1&&sellCooldown<=0){
   const sold=Math.floor(S.storage),mult=S.bankedMult,avgV=S.storage>0?(S.valueSum||S.storage)/S.storage:1,pay=Math.round(sold*CONFIG.saleValue*mult*avgV*(1+S.ngPlus*.25));
   S.credits+=pay;S.storage-=sold;S.valueSum=Math.max(0,(S.valueSum||0)-sold*avgV);S.bankedMult=1;combo=0;$('combo').style.opacity=0;S.ships++;S.stats.dustSold+=sold;sellCooldown=CONFIG.depot.cooldown/(S.depotFast?2.5:1);launchRocket(nearDep);save();hud();
   toast(`🚀 Shipment launched: ${sold} dust → +${pay} credits${mult>1.05?' (banked combo x'+mult.toFixed(1)+'!)':''}`);blip(740,.15,'triangle',.07);setTimeout(()=>blip(990,.18,'triangle',.07),110);
   puff(depot.position.x,depot.position.z,26);
  }
- updateHelpers(dt,time);updateManualTruck(dt);designTick(dt,time);audioTick(active);gamepadTick(dt);minimapTick(dt);rocketTick(dt,time);
+ if(NET.role==='guest')coopHelperLerp(dt);else updateHelpers(dt,time);updateManualTruck(dt);coopTick(dt,time);designTick(dt,time);audioTick(active);gamepadTick(dt);minimapTick(dt);rocketTick(dt,time);
  window.__truckPos={x:manualTruck.position.x,z:manualTruck.position.z,ry:manualTruck.rotation.y};
  window.__playerPos={x:camera.position.x,z:camera.position.z,yaw};S.stats.playTime+=dt;
  ring.material.color.setHex(S.storage>=S.capacity?0x57c7ff:0xffb02e);
@@ -1264,5 +1719,5 @@ function animate(){
  renderer.render(scene,camera);
 }
 hud();applySettings();animate();
-if(S.credits>0||S.tool>0)toast('Welcome back, sweeper. Progress restored. [motm-v2]');
+if(S.credits>0||S.tool>0)toast('Welcome back, sweeper. Progress restored. [motm-v2] [motm-coop]');
 </script></body></html>
